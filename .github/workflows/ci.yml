@@ -25,10 +25,10 @@ jobs:
       - name: Test hesapları (uygulama hesabı TRIGGER/DROP yetkisiz)
         run: |
           mysql -h127.0.0.1 -uroot -proot <<'SQL'
-          CREATE USER 'beyan_migrate'@'%' IDENTIFIED BY 'migrate-test-pass';
-          GRANT CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER, SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_migrate'@'%';
-          CREATE USER 'beyan_app'@'%' IDENTIFIED BY 'app-test-pass';
-          GRANT SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_app'@'%';
+          CREATE USER 'beyan_test_migrate'@'%' IDENTIFIED BY 'migrate-test-pass';
+          GRANT CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER, SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_test_migrate'@'%';
+          CREATE USER 'beyan_test_app'@'%' IDENTIFIED BY 'app-test-pass';
+          GRANT SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_test_app'@'%';
           SQL
       - name: Testler
         run: BEYAN_CONFIG=tests/config.test.php php tests/run.php

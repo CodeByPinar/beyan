@@ -2,7 +2,7 @@
 Description=Beyan - her gece 02:30'da RiskOps senkronu
 
 [Timer]
-OnCalendar=*-*-* 02:30:00
+OnCalendar=*-*-* 02:30:00 Europe/Istanbul
 Persistent=true
 
 [Install]

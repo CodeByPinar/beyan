@@ -9,7 +9,7 @@
 
 SET NAMES utf8mb4;
 
-CREATE TABLE schema_migrations (
+CREATE TABLE IF NOT EXISTS schema_migrations (
     name        VARCHAR(100) NOT NULL PRIMARY KEY,
     applied_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

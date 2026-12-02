@@ -110,10 +110,8 @@ return [
 PHP
   chown root:"$APP_USER" "$CONF_DIR/config.php"
   chmod 0640 "$CONF_DIR/config.php"
-  FIRST_INSTALL=1
 else
   echo "    $CONF_DIR/config.php mevcut; veritabanı hesaplarına dokunulmadı."
-  FIRST_INSTALL=0
 fi
 
 say "Migration'lar"
@@ -162,7 +160,10 @@ if [[ $FIREWALL -eq 1 ]] && command -v ufw >/dev/null; then
 fi
 
 # --------------------------------------------------------------------- İlk kullanıcı
-if [[ $FIRST_INSTALL -eq 1 ]]; then
+# "İlk kurulum" = hiç kullanıcı yok. (Config dosyasına bakılmaz: yarıda
+# kesilmiş bir kurulum tekrar çalıştırıldığında da yönetici açılabilsin.)
+USER_COUNT="$(mariadb -N -B -e "SELECT COUNT(*) FROM \`$DB_NAME\`.users")"
+if [[ "$USER_COUNT" == "0" ]]; then
   if [[ $DEMO -eq 1 ]]; then
     say "Demo verisi yükleniyor"
     runuser -u "$APP_USER" -- php "$APP_DIR/bin/seed-demo.php"
