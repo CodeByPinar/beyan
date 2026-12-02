@@ -45,10 +45,26 @@
   $pct = static fn (int $a, int $b): int => $b > 0 ? (int) round($a * 100 / $b) : 0;
 ?>
   <section class="kpis">
-    <div class="kpi"><span class="kpi-label">Uygulanabilir</span><span class="kpi-value"><?= $tot['applicable'] ?><small> / <?= $tot['total'] ?></small></span></div>
-    <div class="kpi"><span class="kpi-label">Hariç</span><span class="kpi-value"><?= $tot['excluded'] ?></span></div>
-    <div class="kpi"><span class="kpi-label">Uygulandı</span><span class="kpi-value"><?= $pct($tot['implemented'], $tot['applicable']) ?><small>%</small></span></div>
-    <div class="kpi <?= $tot['undecided'] ? 'kpi-warn' : '' ?>"><span class="kpi-label">Karar bekleyen</span><span class="kpi-value"><?= $tot['undecided'] ?></span></div>
+    <a class="kpi" href="/controls?app=1">
+      <span class="kpi-top"><span class="kpi-label">Uygulanabilir</span><span class="kpi-icon"><?= icon('layers') ?></span></span>
+      <span class="kpi-value"><?= $tot['applicable'] ?><small> / <?= $tot['total'] ?></small></span>
+      <span class="kpi-note">Ek A kontrolü</span>
+    </a>
+    <a class="kpi" href="/controls?app=0">
+      <span class="kpi-top"><span class="kpi-label">Hariç</span><span class="kpi-icon muted"><?= icon('ban') ?></span></span>
+      <span class="kpi-value"><?= $tot['excluded'] ?></span>
+      <span class="kpi-note">Gerekçesiyle dışarıda</span>
+    </a>
+    <div class="kpi">
+      <span class="kpi-top"><span class="kpi-label">Uygulandı</span><span class="kpi-icon ok"><?= icon('check') ?></span></span>
+      <span class="kpi-value"><?= $pct($tot['implemented'], $tot['applicable']) ?><small>%</small></span>
+      <span class="kpi-note"><?= $tot['implemented'] ?> tam · <?= $tot['partial'] ?> kısmen</span>
+    </div>
+    <a class="kpi <?= $tot['undecided'] ? 'kpi-warn' : '' ?>" href="/controls?app=none">
+      <span class="kpi-top"><span class="kpi-label">Karar bekleyen</span><span class="kpi-icon part"><?= icon('clock') ?></span></span>
+      <span class="kpi-value"><?= $tot['undecided'] ?></span>
+      <span class="kpi-note">Uygulanabilirlik kararı yok</span>
+    </a>
   </section>
 
   <div class="grid-2">

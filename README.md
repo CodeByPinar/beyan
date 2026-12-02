@@ -83,6 +83,7 @@ Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsız
 - Kanıtlar web kökünün dışında, rastgele adlarla saklanır. Dosya içeriği uzantıyla eşleşmezse reddedilir. Her indirme denetim izine yazılır.
 - Sıkı CSP (`default-src 'self'`); satır içi stil ya da betik yok. JavaScript kapalıyken de çalışır.
 - Rol tabanlı yetki: Yönetici · Düzenleyici · Onaylayıcı · İzleyici.
+- Arayüz: ikonlu gruplu kenar çubuğu, üst çubukta genel arama (`/` kısayolu), açık / koyu tema (seçilmezse sistem teması), dar ekranda çekmece menü. Yazı tipi ve ikonlar dahil hiçbir dış kaynak yüklenmez.
 
 ---
 

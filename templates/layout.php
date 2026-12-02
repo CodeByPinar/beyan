@@ -3,38 +3,38 @@ use Beyan\Auth;
 use Beyan\Db;
 $me = Auth::user();
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-// Gruplu kenar çubuğu: [başlık => [href => [etiket, yetki, rozet-anahtarı]]]
+// Gruplu kenar çubuğu: [başlık => [href => [etiket, yetki, rozet-anahtarı, ikon]]]
 $groups = [
     'Genel' => [
-        '/'       => ['Panel', 'view', null],
-        '/me'     => ['Benim işlerim', 'view', 'me'],
-        '/search' => ['Arama', 'view', null],
+        '/'       => ['Panel', 'view', null, 'home'],
+        '/me'     => ['Benim işlerim', 'view', 'me', 'me'],
+        '/search' => ['Arama', 'view', null, 'search'],
     ],
     'Uygunluk' => [
-        '/controls' => ['Ek A kontrolleri', 'view', null],
-        '/clauses'  => ['Maddeler 4–10', 'view', null],
-        '/soa'      => ['SoA sürümleri', 'view', null],
+        '/controls' => ['Ek A kontrolleri', 'view', null, 'shield'],
+        '/clauses'  => ['Maddeler 4–10', 'view', null, 'list'],
+        '/soa'      => ['SoA sürümleri', 'view', null, 'file'],
     ],
     'Güvence' => [
-        '/tests'   => ['Kontrol testleri', 'view', null],
-        '/audits'  => ['İç denetimler', 'view', 'findings'],
-        '/reviews' => ['Yönetimin GG', 'view', null],
+        '/tests'   => ['Kontrol testleri', 'view', null, 'flask'],
+        '/audits'  => ['İç denetimler', 'view', 'findings', 'clipboard'],
+        '/reviews' => ['Yönetimin GG', 'view', null, 'board'],
     ],
     'İyileştirme' => [
-        '/actions' => ['Aksiyonlar', 'view', 'overdue'],
+        '/actions' => ['Aksiyonlar', 'view', 'overdue', 'target'],
     ],
     'Belgeler' => [
-        '/documents' => ['Dokümanlar', 'view', null],
-        '/evidence'  => ['Kanıtlar', 'view', null],
+        '/documents' => ['Dokümanlar', 'view', null, 'folder'],
+        '/evidence'  => ['Kanıtlar', 'view', null, 'clip'],
     ],
     'Raporlar' => [
-        '/reports' => ['Raporlar', 'view', null],
+        '/reports' => ['Raporlar', 'view', null, 'chart'],
     ],
     'Yönetim' => [
-        '/users'        => ['Kullanıcılar', 'admin', null],
-        '/settings/api' => ['API anahtarları', 'admin', null],
-        '/settings'     => ['Ayarlar', 'admin', null],
-        '/audit'        => ['Denetim izi', 'admin', null],
+        '/users'        => ['Kullanıcılar', 'admin', null, 'users'],
+        '/settings/api' => ['API anahtarları', 'admin', null, 'key'],
+        '/settings'     => ['Ayarlar', 'admin', null, 'sliders'],
+        '/audit'        => ['Denetim izi', 'admin', null, 'history'],
     ],
 ];
 $badges = [];
@@ -66,45 +66,63 @@ if ($best === '' && str_starts_with($path, '/findings/')) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title><?= e($title ?? 'Beyan') ?> · Beyan</title>
+<script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/app.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <script src="/assets/app.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
 <div class="shell<?= $me ? '' : ' no-side' ?>">
 <?php if ($me): ?>
-  <aside class="side">
-    <a class="brand" href="/"><span class="brand-mark">B</span> Beyan</a>
-    <form class="side-search" method="get" action="/search" role="search">
-      <input type="search" name="q" placeholder="Ara: kontrol, aksiyon, doküman…" aria-label="Ara" value="<?= e($path === '/search' ? query('q') : '') ?>">
-    </form>
-    <nav class="side-nav">
+  <aside class="side" id="yan-menu">
+    <a class="brand" href="/">
+      <span class="brand-mark">B</span>
+      <span class="brand-text"><b>Beyan</b><small><?= e(setting('org_name')) ?></small></span>
+    </a>
+    <nav class="side-nav" aria-label="Ana menü">
       <?php foreach ($groups as $g => $items):
         $visible = array_filter($items, static fn ($i) => Auth::can($i[1]));
         if (!$visible) continue; ?>
         <div class="side-group">
           <p class="side-title"><?= e($g) ?></p>
-          <?php foreach ($visible as $href => [$label, $_, $badge]): $n = $badge ? ($badges[$badge] ?? 0) : 0; ?>
+          <?php foreach ($visible as $href => [$label, $_, $badge, $ic]): $n = $badge ? ($badges[$badge] ?? 0) : 0; ?>
             <a href="<?= e($href) ?>"<?= $best === $href ? ' class="on" aria-current="page"' : '' ?>>
-              <span><?= e($label) ?></span>
+              <?= icon($ic) ?>
+              <span class="lbl"><?= e($label) ?></span>
               <?php if ($n): ?><span class="side-badge<?= $badge === 'me' ? ' soft' : '' ?>"><?= $n ?></span><?php endif; ?>
             </a>
           <?php endforeach; ?>
         </div>
       <?php endforeach; ?>
     </nav>
-    <div class="side-who">
-      <a href="/me/security" class="who-name"><?= e($me['name']) ?></a>
-      <small class="muted"><?= e(ROLES[$me['role']]) ?><?= (int) ($me['totp_enabled'] ?? 0) ? ' · 2FA' : '' ?></small>
-      <form method="post" action="/logout"><?= csrf_field() ?><button class="btn-link">Çıkış</button></form>
-    </div>
+    <p class="side-foot">ISO/IEC 27001:2022 · v<?= e(BEYAN_VERSION) ?></p>
   </aside>
+  <button class="scrim" type="button" data-menu aria-label="Menüyü kapat" tabindex="-1"></button>
 <?php endif; ?>
   <div class="main">
-    <main class="wrap">
+    <?php if ($me): ?>
+    <header class="top">
+      <button class="icon-btn menu-btn" type="button" data-menu aria-controls="yan-menu" aria-label="Menü"><?= icon('menu') ?></button>
+      <form class="top-search" method="get" action="/search" role="search">
+        <?= icon('search') ?>
+        <input type="search" name="q" placeholder="Kontrol, aksiyon, doküman, bulgu ara…" aria-label="Ara" value="<?= e($path === '/search' ? query('q') : '') ?>">
+      </form>
+      <div class="top-right">
+        <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Açık / koyu tema" title="Açık / koyu tema"><?= icon('moon', 'only-light') ?><?= icon('sun', 'only-dark') ?></button>
+        <a class="who" href="/me/security" title="Hesap ve güvenlik">
+          <span class="avatar"><?= e(initials($me['name'])) ?></span>
+          <span class="who-text"><b><?= e($me['name']) ?></b><small><?= e(ROLES[$me['role']]) ?><?= (int) ($me['totp_enabled'] ?? 0) ? ' · 2FA' : '' ?></small></span>
+        </a>
+        <form method="post" action="/logout"><?= csrf_field() ?><button class="icon-btn" aria-label="Çıkış" title="Çıkış"><?= icon('logout') ?></button></form>
+      </div>
+    </header>
+    <?php endif; ?>
+    <main class="wrap" id="icerik">
       <?php foreach (take_flashes() as $f): ?>
-        <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?></div>
+        <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= icon($f['type'] === 'ok' ? 'check' : 'alert') ?><span><?= e($f['message']) ?></span></div>
       <?php endforeach; ?>
       <?= $content ?>
     </main>

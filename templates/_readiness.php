@@ -7,7 +7,8 @@
   <div class="score">
     <?= gauge_svg((int) $readiness['score']) ?>
     <div class="score-parts">
-      <p><b><?= e($readiness['grade']) ?></b></p>
+      <?php $sc = (int) $readiness['score']; ?>
+      <p><span class="grade <?= $sc >= 85 ? 't-ok' : ($sc >= 40 ? 't-part' : 't-crit') ?>"><?= e($readiness['grade']) ?></span></p>
       <?php foreach ($readiness['parts'] as $k => $p): ?>
         <div class="score-part" title="<?= e($p['detail']) ?>">
           <span><?= e($p['label']) ?> <small class="muted">×<?= \Beyan\Readiness::WEIGHTS[$k] ?></small></span>
