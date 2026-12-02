@@ -1,0 +1,9 @@
+[Unit]
+Description=Beyan - her gece 02:30'da RiskOps senkronu
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

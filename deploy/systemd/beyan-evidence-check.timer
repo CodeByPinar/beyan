@@ -1,0 +1,9 @@
+[Unit]
+Description=Beyan - her gun 08:00'de kanit denetimi
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

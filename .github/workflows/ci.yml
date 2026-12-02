@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Lint + entegrasyon testleri (MariaDB 10.11)
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: beyan_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP sözdizimi
+        run: find src bin public templates tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Test hesapları (uygulama hesabı TRIGGER/DROP yetkisiz)
+        run: |
+          mysql -h127.0.0.1 -uroot -proot <<'SQL'
+          CREATE USER 'beyan_migrate'@'%' IDENTIFIED BY 'migrate-test-pass';
+          GRANT CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER, SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_migrate'@'%';
+          CREATE USER 'beyan_app'@'%' IDENTIFIED BY 'app-test-pass';
+          GRANT SELECT, INSERT, UPDATE, DELETE ON beyan_test.* TO 'beyan_app'@'%';
+          SQL
+      - name: Testler
+        run: BEYAN_CONFIG=tests/config.test.php php tests/run.php
+
+  install:
+    name: install.sh — temiz Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Önceden kurulu MySQL'i kaldır (runner imajında var)
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get purge -y -qq 'mysql-*' >/dev/null
+          sudo rm -rf /var/lib/mysql /etc/mysql
+      - name: Kurulum
+        run: sudo ./deploy/install.sh --domain localhost --demo --no-firewall
+      - name: İkinci çalıştırma (idempotent)
+        run: sudo ./deploy/install.sh --domain localhost --no-firewall
+      - name: Duman testi
+        run: |
+          curl -fsSk https://localhost/login | grep -q 'Uygulanabilirlik Bildirgesi'
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/../src/Soa.php)" != 200
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/bootstrap.php)" = 404
+          sudo systemctl list-timers 'beyan-*' --no-pager
+          sudo systemctl start beyan-backup.service
+          sudo ls /var/backups/beyan/*/SHA256SUMS

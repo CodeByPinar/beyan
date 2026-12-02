@@ -1,0 +1,9 @@
+[Unit]
+Description=Beyan - veritabani ve kanit yedegi
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/beyan/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

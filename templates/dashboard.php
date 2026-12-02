@@ -1,0 +1,91 @@
+<?php use Beyan\Auth; use Beyan\Consistency; ?>
+<div class="page-head">
+  <div>
+    <h1>Panel</h1>
+    <p class="muted"><?= e(setting('org_name')) ?></p>
+  </div>
+  <?php if ($version): ?>
+  <div class="version-pill">
+    Gösterilen: <strong>v<?= (int) $version['version_no'] ?></strong>
+    <span class="badge st-<?= e($version['status']) ?>"><?= e(VERSION_STATUSES[$version['status']]) ?></span>
+    <?php if ($approved && $approved['id'] !== $version['id']): ?>
+      <span class="muted">· Yürürlükte: <a href="/soa/<?= (int) $approved['version_no'] ?>">v<?= (int) $approved['version_no'] ?></a></span>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
+</div>
+
+<?php if (!$version): ?>
+  <section class="card empty">
+    <h2>Henüz bir SoA yok</h2>
+    <p>İlk taslağı açtığınızda 93 kontrolün tamamı “karar yok” durumunda gelir.</p>
+    <?php if (Auth::can('edit')): ?>
+      <form method="post" action="/soa/new"><?= csrf_field() ?><button class="btn btn-primary">İlk taslağı aç</button></form>
+    <?php endif; ?>
+  </section>
+<?php else:
+  $tot = ['total' => 0, 'applicable' => 0, 'excluded' => 0, 'undecided' => 0, 'implemented' => 0, 'partial' => 0, 'not_started' => 0];
+  foreach ($stats as $s) { foreach ($tot as $k => $_) { $tot[$k] += (int) $s[$k]; } }
+  $pct = static fn (int $a, int $b): int => $b > 0 ? (int) round($a * 100 / $b) : 0;
+?>
+  <section class="kpis">
+    <div class="kpi"><span class="kpi-label">Uygulanabilir</span><span class="kpi-value"><?= $tot['applicable'] ?><small> / <?= $tot['total'] ?></small></span></div>
+    <div class="kpi"><span class="kpi-label">Hariç</span><span class="kpi-value"><?= $tot['excluded'] ?></span></div>
+    <div class="kpi"><span class="kpi-label">Uygulandı</span><span class="kpi-value"><?= $pct($tot['implemented'], $tot['applicable']) ?><small>%</small></span></div>
+    <div class="kpi <?= $tot['undecided'] ? 'kpi-warn' : '' ?>"><span class="kpi-label">Karar bekleyen</span><span class="kpi-value"><?= $tot['undecided'] ?></span></div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2>Temaya göre uygulama</h2>
+      <table class="themes">
+        <thead><tr><th>Tema</th><th class="num">Uyg.</th><th>Durum</th><th class="num">%</th></tr></thead>
+        <tbody>
+        <?php foreach ($stats as $s): $a = (int) $s['applicable']; ?>
+          <tr>
+            <td><a href="/controls?theme=<?= e($s['theme']) ?>"><?= e(THEMES[$s['theme']]) ?></a></td>
+            <td class="num"><?= $a ?>/<?= (int) $s['total'] ?></td>
+            <td>
+              <?php
+                // CSP satır içi stile izin vermez; genişlikler SVG öznitelikleriyle verilir.
+                $wOk = $a ? (int) $s['implemented'] * 100 / $a : 0;
+                $wPart = $a ? (int) $s['partial'] * 100 / $a : 0;
+              ?>
+              <svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img"
+                   aria-label="<?= (int) $s['implemented'] ?> uygulandı, <?= (int) $s['partial'] ?> kısmen, <?= $a - (int) $s['implemented'] - (int) $s['partial'] ?> başlanmadı">
+                <rect class="seg-none" x="0" y="0" width="100" height="10"/>
+                <rect class="seg-ok" x="0" y="0" width="<?= round($wOk, 2) ?>" height="10"/>
+                <rect class="seg-part" x="<?= round($wOk, 2) ?>" y="0" width="<?= round($wPart, 2) ?>" height="10"/>
+              </svg>
+            </td>
+            <td class="num"><?= $pct((int) $s['implemented'], $a) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+      <p class="legend"><span class="dot seg-ok"></span>Uygulandı <span class="dot seg-part"></span>Kısmen <span class="dot seg-none"></span>Başlanmadı</p>
+    </section>
+
+    <section class="card">
+      <h2>Tutarlılık denetimi</h2>
+      <div class="level-counts">
+        <?php foreach (Consistency::LEVELS as $lv => $label): ?>
+          <span class="lv lv-<?= $lv ?>"><b><?= $counts[$lv] ?></b> <?= e($label) ?></span>
+        <?php endforeach; ?>
+      </div>
+      <?php if (!$findings): ?>
+        <p class="ok-note">Tutarsızlık bulunmadı.</p>
+      <?php else: ?>
+        <ul class="findings">
+          <?php foreach (array_slice($findings, 0, 12) as $f): ?>
+            <li class="lv-<?= e($f['level']) ?>">
+              <a href="/controls/<?= e($f['control']) ?>"><b><?= e($f['control']) ?></b> <?= e($f['title']) ?></a>
+              <span><?= e($f['message']) ?></span>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+        <?php if (count($findings) > 12): ?><p class="muted">ve <?= count($findings) - 12 ?> bulgu daha…</p><?php endif; ?>
+      <?php endif; ?>
+    </section>
+  </div>
+<?php endif; ?>

@@ -1,0 +1,44 @@
+<?php
+declare(strict_types=1);
+
+namespace Beyan;
+
+final class Config
+{
+    private static array $values = [];
+
+    public static function load(?string $path = null): void
+    {
+        $candidates = array_filter([
+            $path,
+            getenv('BEYAN_CONFIG') ?: null,
+            '/etc/beyan/config.php',
+            BEYAN_ROOT . '/config/config.php',
+        ]);
+        foreach ($candidates as $file) {
+            if (is_file($file)) {
+                $values = require $file;
+                if (!is_array($values)) {
+                    throw new \RuntimeException("Yapılandırma dosyası bir dizi döndürmeli: $file");
+                }
+                self::$values = $values;
+                return;
+            }
+        }
+        throw new \RuntimeException(
+            'Yapılandırma bulunamadı. config/config.example.php dosyasını /etc/beyan/config.php olarak kopyalayın.'
+        );
+    }
+
+    public static function get(string $key, mixed $default = null): mixed
+    {
+        $value = self::$values;
+        foreach (explode('.', $key) as $part) {
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                return $default;
+            }
+            $value = $value[$part];
+        }
+        return $value;
+    }
+}

@@ -1,0 +1,14 @@
+[Unit]
+Description=Beyan - RiskOps risk durumlarini senkronla
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=beyan
+Group=beyan
+ExecStart=/usr/bin/php /opt/beyan/bin/riskops-sync.php
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

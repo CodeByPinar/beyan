@@ -1,0 +1,10 @@
+[Unit]
+Description=Beyan - her gece 03:15'te yedek
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
