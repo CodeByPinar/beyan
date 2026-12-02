@@ -39,7 +39,10 @@ final class Auth
         $_SESSION['last_seen'] = time();
     }
 
-    public static function attempt(string $email, string $password): bool
+    /**
+     * Parola adımı. Dönüş: 'ok' (oturum açıldı), 'totp' (ikinci adım bekleniyor), 'fail'.
+     */
+    public static function attempt(string $email, string $password): string
     {
         $email = mb_strtolower(trim($email));
         $ip = client_ip();
@@ -62,7 +65,7 @@ final class Auth
 
         Db::exec('INSERT INTO login_attempts (email, ip, success) VALUES (?, ?, ?)', [$email, $ip, (int) $ok]);
         if (!$ok) {
-            return false;
+            return 'fail';
         }
 
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
@@ -71,10 +74,64 @@ final class Auth
         }
 
         session_regenerate_id(true);
-        $_SESSION['uid'] = (int) $user['id'];
-        Db::exec('UPDATE users SET last_login_at = NOW() WHERE id = ?', [$user['id']]);
-        Audit::log('login', 'user', (string) $user['id']);
+        if ((int) $user['totp_enabled'] === 1) {
+            // Parola doğru ama oturum henüz açılmadı: ikinci adım 5 dakika içinde.
+            $_SESSION['pending_uid'] = (int) $user['id'];
+            $_SESSION['pending_at'] = time();
+            return 'totp';
+        }
+        self::finishLogin((int) $user['id']);
+        return 'ok';
+    }
+
+    public static function attemptTotp(string $code): bool
+    {
+        $uid = $_SESSION['pending_uid'] ?? null;
+        if (!$uid || time() - (int) ($_SESSION['pending_at'] ?? 0) > 300) {
+            unset($_SESSION['pending_uid'], $_SESSION['pending_at']);
+            return false;
+        }
+        $fails = (int) Db::value(
+            "SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND email = ? AND created_at > NOW() - INTERVAL 15 MINUTE",
+            ['totp:' . $uid]
+        );
+        if ($fails >= self::MAX_FAILS) {
+            unset($_SESSION['pending_uid'], $_SESSION['pending_at']);
+            throw new HttpError(429);
+        }
+        $u = Db::one('SELECT id, totp_secret, totp_last_step FROM users WHERE id = ? AND is_active = 1 AND totp_enabled = 1', [$uid]);
+        $step = $u ? Totp::verify($u['totp_secret'], $code, $u['totp_last_step'] === null ? null : (int) $u['totp_last_step']) : null;
+        Db::exec('INSERT INTO login_attempts (email, ip, success) VALUES (?, ?, ?)', ['totp:' . $uid, client_ip(), (int) ($step !== null)]);
+        if ($step === null) {
+            return false;
+        }
+        // Aynı kod ikinci kez kullanılamasın.
+        Db::exec('UPDATE users SET totp_last_step = ? WHERE id = ?', [$step, $uid]);
+        unset($_SESSION['pending_uid'], $_SESSION['pending_at']);
+        session_regenerate_id(true);
+        self::finishLogin((int) $uid);
         return true;
+    }
+
+    public static function pendingTotp(): bool
+    {
+        return isset($_SESSION['pending_uid']);
+    }
+
+    private static function finishLogin(int $uid): void
+    {
+        $_SESSION['uid'] = $uid;
+        Db::exec('UPDATE users SET last_login_at = NOW() WHERE id = ?', [$uid]);
+        self::$user = null;
+        Audit::log('login', 'user', (string) $uid);
+    }
+
+    /** Yönetici ayarı açıksa, yönetici ve onaylayıcılar 2FA kurmadan çalışamaz. */
+    public static function needs2faSetup(): bool
+    {
+        $u = self::user();
+        return $u !== null && (int) ($u['totp_enabled'] ?? 0) === 0
+            && in_array($u['role'], ['admin', 'approver'], true) && setting('require_2fa', '0') === '1';
     }
 
     public static function logout(): void
@@ -89,7 +146,7 @@ final class Auth
     public static function user(): ?array
     {
         if (self::$user === null && isset($_SESSION['uid'])) {
-            self::$user = Db::one('SELECT id, email, name, role FROM users WHERE id = ? AND is_active = 1',
+            self::$user = Db::one('SELECT id, email, name, role, totp_enabled FROM users WHERE id = ? AND is_active = 1',
                 [$_SESSION['uid']]);
             if (self::$user === null) {
                 unset($_SESSION['uid']);
@@ -115,10 +172,20 @@ final class Auth
         if ($u === null) {
             redirect('/login');
         }
+        if (self::needs2faSetup()) {
+            flash('error', 'Kurum politikası gereği devam etmeden önce iki aşamalı doğrulamayı etkinleştirin.');
+            redirect('/me/security');
+        }
         if (!self::can($ability)) {
             throw new HttpError(403);
         }
         return $u;
+    }
+
+    /** Yalnızca oturum gerektirir; 2FA kurulum zorunluluğunu atlar (profil sayfası için). */
+    public static function requireLogin(): array
+    {
+        return self::user() ?? redirect('/login');
     }
 
     /** CLI ve testler için: oturum açmadan belirli bir kullanıcıyı etkin yap. */

@@ -34,6 +34,9 @@ try {
     }
 
     $routes = require __DIR__ . '/../src/routes.php';
+    foreach (glob(__DIR__ . '/../src/routes/*.php') as $file) {
+        $routes = array_merge($routes, require $file);
+    }
     $allowed = [];
     foreach ($routes as [$m, $pattern, $handler]) {
         if (preg_match('#^' . $pattern . '$#u', $path, $match)) {

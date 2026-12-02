@@ -15,6 +15,22 @@
   <?php endif; ?>
 </div>
 
+<div class="grid-2 wide-left">
+  <?= \Beyan\View::partial('_readiness', ['readiness' => $readiness]) ?>
+  <section class="card">
+    <h2>BGYS durumu</h2>
+    <ul class="plain">
+      <li class="link-row"><a href="/clauses">Maddeler 4–10 karşılanan</a><b><?= (int) $isms['clauses_ok'] ?> / <?= (int) $isms['clauses_n'] ?></b></li>
+      <li class="link-row"><a href="/audits">Açık büyük uygunsuzluk</a><b class="<?= (int) $isms['major_open'] ? 'penalty' : '' ?>"><?= (int) $isms['major_open'] ?></b></li>
+      <li class="link-row"><a href="/audits">Açık küçük uygunsuzluk</a><b><?= (int) $isms['minor_open'] ?></b></li>
+      <li class="link-row"><a href="/actions">Açık aksiyon</a><b><?= (int) $isms['actions_open'] ?></b></li>
+      <li class="link-row"><a href="/actions?status=active&amp;overdue=1">Gecikmiş aksiyon</a><b class="<?= (int) $isms['actions_late'] ? 'penalty' : '' ?>"><?= (int) $isms['actions_late'] ?></b></li>
+      <li class="link-row"><a href="/documents?due=1">Gözden geçirmesi gecikmiş doküman</a><b class="<?= (int) $isms['docs_late'] ? 'penalty' : '' ?>"><?= (int) $isms['docs_late'] ?></b></li>
+    </ul>
+    <p class="small"><a href="/me">Benim işlerim →</a> · <a href="/reports/executive">Yönetici özeti →</a></p>
+  </section>
+</div>
+
 <?php if (!$version): ?>
   <section class="card empty">
     <h2>Henüz bir SoA yok</h2>
@@ -79,7 +95,7 @@
         <ul class="findings">
           <?php foreach (array_slice($findings, 0, 12) as $f): ?>
             <li class="lv-<?= e($f['level']) ?>">
-              <a href="/controls/<?= e($f['control']) ?>"><b><?= e($f['control']) ?></b> <?= e($f['title']) ?></a>
+              <a href="<?= e($f['url']) ?>"><b><?= e($f['control']) ?></b> <?= e($f['title']) ?></a>
               <span><?= e($f['message']) ?></span>
             </li>
           <?php endforeach; ?>

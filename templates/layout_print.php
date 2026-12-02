@@ -9,7 +9,7 @@
 </head>
 <body>
 <div class="toolbar no-print">
-  <a href="/soa">← SoA sürümleri</a>
+  <a href="<?= e($back ?? '/soa') ?>">← Geri</a>
   <button type="button" data-print>Yazdır / PDF</button>
 </div>
 <?= $content ?>

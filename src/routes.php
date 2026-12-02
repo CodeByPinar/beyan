@@ -52,11 +52,30 @@ return [
     }],
 
     ['POST', '/login', static function () {
-        if (Auth::attempt(post('email'), (string) ($_POST['password'] ?? ''))) {
+        $r = Auth::attempt(post('email'), (string) ($_POST['password'] ?? ''));
+        if ($r === 'ok') {
             redirect('/');
+        }
+        if ($r === 'totp') {
+            redirect('/login/2fa');
         }
         flash('error', 'E-posta ya da parola hatalı.');
         redirect('/login');
+    }],
+
+    ['GET', '/login/2fa', static function () {
+        if (!Auth::pendingTotp()) {
+            redirect('/login');
+        }
+        return View::render('login_2fa', ['title' => 'İki aşamalı doğrulama'], 'layout_bare');
+    }],
+
+    ['POST', '/login/2fa', static function () {
+        if (Auth::attemptTotp(post('code'))) {
+            redirect('/');
+        }
+        flash('error', Auth::pendingTotp() ? 'Kod hatalı. Uygulamadaki güncel kodu girin.' : 'Süre doldu, yeniden giriş yapın.');
+        redirect(Auth::pendingTotp() ? '/login/2fa' : '/login');
     }],
 
     ['POST', '/logout', static function () {
@@ -95,6 +114,15 @@ return [
             'stats'    => $stats,
             'findings' => $findings,
             'counts'   => Consistency::counts($findings),
+            'readiness'=> \Beyan\Readiness::compute(),
+            'isms'     => Db::one(
+                "SELECT (SELECT COUNT(*) FROM actions WHERE status IN ('open','in_progress')) AS actions_open,
+                        (SELECT COUNT(*) FROM actions WHERE status IN ('open','in_progress') AND due_date < CURDATE()) AS actions_late,
+                        (SELECT COUNT(*) FROM audit_findings WHERE status = 'open' AND type = 'major_nc') AS major_open,
+                        (SELECT COUNT(*) FROM audit_findings WHERE status = 'open' AND type = 'minor_nc') AS minor_open,
+                        (SELECT COUNT(*) FROM documents WHERE status = 'active' AND next_review < CURDATE()) AS docs_late,
+                        (SELECT COUNT(*) FROM clause_status WHERE status = 'implemented') AS clauses_ok,
+                        (SELECT COUNT(*) FROM clause_status) AS clauses_n"),
         ]);
     }],
 
@@ -187,6 +215,11 @@ return [
             'risks'    => Riskops::linksFor((int) $c['id']),
             'users'    => Db::all("SELECT id, name FROM users WHERE is_active = 1 ORDER BY name"),
             'riskops'  => Riskops::enabled(),
+            'plan'     => \Beyan\ControlTests::plan((int) $c['id']),
+            'lastTest' => Db::one('SELECT tested_on, result FROM control_tests WHERE control_id = ? ORDER BY tested_on DESC, id DESC LIMIT 1', [$c['id']]),
+            'docs'     => \Beyan\Documents::forControl((int) $c['id']),
+            'actions'  => \Beyan\Actions::list(['control_id' => $c['id']]),
+            'cfindings'=> Db::all("SELECT f.code, f.title, f.type, f.status FROM audit_findings f WHERE f.control_id = ? ORDER BY f.status = 'open' DESC, f.id DESC", [$c['id']]),
         ]);
     }],
 
@@ -522,8 +555,10 @@ return [
             if ($org === '' || !ctype_digit($days) || (int) $days > 365) {
                 throw new \DomainException('Kurum adı boş olamaz; uyarı süresi 0–365 gün olmalı.');
             }
-            Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?), (?, ?)', ['org_name', $org, 'evidence_warn_days', $days]);
-            Audit::log('settings.update', 'settings', null, ['org_name' => $org, 'evidence_warn_days' => $days]);
+            $twofa = post('require_2fa') === '1' ? '1' : '0';
+            Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?), (?, ?), (?, ?)',
+                ['org_name', $org, 'evidence_warn_days', $days, 'require_2fa', $twofa]);
+            Audit::log('settings.update', 'settings', null, ['org_name' => $org, 'evidence_warn_days' => $days, 'require_2fa' => $twofa]);
             flash('ok', 'Ayarlar kaydedildi.');
         }, '/settings');
     }],

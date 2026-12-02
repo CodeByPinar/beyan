@@ -75,6 +75,10 @@ final class Db
     public static function tx(callable $fn): mixed
     {
         $pdo = self::pdo();
+        // İç içe çağrı: dıştaki işlem sahibidir, içteki yalnızca çalışır.
+        if ($pdo->inTransaction()) {
+            return $fn();
+        }
         $pdo->beginTransaction();
         try {
             $result = $fn();

@@ -52,6 +52,8 @@ jobs:
           curl -fsSk https://localhost/login | grep -q 'Uygulanabilirlik Bildirgesi'
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/../src/Soa.php)" != 200
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/bootstrap.php)" = 404
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/v1/soa)" = 401
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/reports)" = 303
           sudo systemctl list-timers 'beyan-*' --no-pager
           sudo systemctl start beyan-backup.service
           sudo ls /var/backups/beyan/*/SHA256SUMS

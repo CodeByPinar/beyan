@@ -158,6 +158,61 @@ $openRisks = array_filter($risks, static fn ($r) => (int) $r['risk_open'] === 1)
   </div>
 </div>
 
+<div class="grid-2">
+  <section class="card">
+    <div class="section-head">
+      <h2>Etkinlik testi</h2>
+      <a class="small" href="/controls/<?= e($c['code']) ?>/tests"><?= $plan ? 'Testler →' : 'Test planı tanımla →' ?></a>
+    </div>
+    <?php if (!$plan): ?>
+      <p class="muted">Test planı yok. “Uygulandı” beyanını desteklemek için bir test planı önerilir.</p>
+    <?php else: ?>
+      <dl class="kv">
+        <dt>Sıklık</dt><dd><?= e(\Beyan\ControlTests::FREQUENCIES[(int) $plan['frequency_months']] ?? '') ?> · test eden <?= e($plan['tester_name'] ?? '—') ?></dd>
+        <dt>Son test</dt><dd><?= $lastTest ? e(fmt_date($lastTest['tested_on'])) . ' ' . status_badge('result', $lastTest['result']) : '<span class="penalty">hiç test edilmedi</span>' ?></dd>
+      </dl>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>Dokümanlar</h2>
+    <?php if (!$docs): ?><p class="muted">Bu kontrole bağlı politika ya da prosedür yok.</p><?php else: ?>
+      <ul class="plain">
+        <?php foreach ($docs as $d): ?>
+          <li class="link-row"><span><a href="/documents/<?= e($d['code']) ?>"><b class="code"><?= e($d['code']) ?></b> <?= e($d['title']) ?></a> <small class="muted">s. <?= e($d['version']) ?></small></span><?= status_badge('doc', $d['status']) ?></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="section-head">
+      <h2>Aksiyonlar</h2>
+      <?php if (Auth::can('edit')): ?><a class="small" href="/actions/new?<?= e(http_build_query(['source' => 'gap', 'control_id' => $c['id'], 'title' => 'A.' . $c['code'] . ': '])) ?>">Aksiyon aç</a><?php endif; ?>
+    </div>
+    <?php if (!$actions): ?><p class="muted">Aksiyon yok.</p><?php else: ?>
+      <ul class="plain">
+        <?php foreach ($actions as $x): ?>
+          <li class="link-row"><span><a href="/actions/<?= e($x['code']) ?>"><b class="code"><?= e($x['code']) ?></b> <?= e($x['title']) ?></a>
+            <small class="<?= $x['overdue'] ? 'penalty' : 'muted' ?>"><?= e(fmt_date($x['due_date'])) ?></small></span><?= status_badge('action', $x['status']) ?></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>Denetim bulguları</h2>
+    <?php if (!$cfindings): ?><p class="muted">Bu kontrole yazılmış bulgu yok.</p><?php else: ?>
+      <ul class="plain">
+        <?php foreach ($cfindings as $f): ?>
+          <li class="link-row"><span><a href="/findings/<?= e($f['code']) ?>"><b class="code"><?= e($f['code']) ?></b> <?= e($f['title']) ?></a></span>
+            <span><?= status_badge('finding', $f['type']) ?> <span class="badge <?= $f['status'] === 'open' ? 't-part' : 't-ok' ?>"><?= $f['status'] === 'open' ? 'Açık' : 'Kapalı' ?></span></span></li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+  </section>
+</div>
+
 <section class="card">
   <h2>Sürümler boyunca</h2>
   <table class="list">

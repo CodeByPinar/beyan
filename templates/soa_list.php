@@ -5,6 +5,7 @@
     <p class="muted">Onaylanmış bir sürüm değiştirilemez; değişiklik yeni taslakla yapılır.</p>
   </div>
   <div class="actions">
+    <?php if ($open && $open['status'] === 'draft' && Auth::can('edit')): ?><a class="btn" href="/soa/import">CSV içe aktar</a><?php endif; ?>
     <?php if (count($versions) >= 2): ?><a class="btn" href="/soa/diff">Sürümleri karşılaştır</a><?php endif; ?>
     <?php if (!$open && Auth::can('edit')): ?>
       <form method="post" action="/soa/new"><?= csrf_field() ?><button class="btn btn-primary">Yeni taslak aç</button></form>
@@ -80,8 +81,9 @@
         <td class="nowrap">
           <?php if ($v['content_sha256']): ?>
             <a href="/soa/<?= (int) $v['version_no'] ?>/verify">Doğrula</a> ·
-            <a href="/soa/<?= (int) $v['version_no'] ?>/json">JSON</a>
+            <a href="/soa/<?= (int) $v['version_no'] ?>/json">JSON</a> ·
           <?php endif; ?>
+          <a href="/soa/<?= (int) $v['version_no'] ?>/csv">CSV</a>
         </td>
       </tr>
     <?php endforeach; ?>

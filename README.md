@@ -1,6 +1,6 @@
 # Beyan
 
-**ISO/IEC 27001:2022 Uygulanabilirlik Bildirgesi (SoA) yöneticisi.** 93 Ek A kontrolü için uygulanabilirlik kararı, gerekçe, uygulama durumu, sorumlu ve kanıt takibi yapar. Sürümlü, onaylı ve **onaydan sonra değiştirilemeyen** bir SoA belgesi üretir.
+**ISO/IEC 27001:2022 BGYS uyum platformu.** Merkezinde Uygulanabilirlik Bildirgesi (SoA) var: 93 Ek A kontrolü için karar, gerekçe, uygulama durumu, sorumlu ve kanıt; sürümlü, onaylı ve **onaydan sonra değiştirilemeyen**. Etrafında belgelendirme denetiminin sorduğu her şey: 4–10. maddeler, kontrol etkinlik testleri, iç denetim ve bulgular, düzeltici faaliyetler, doküman kaydı, yönetimin gözden geçirmesi ve **denetime hazırlık skoru**.
 
 PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN kullanmıyor. Ubuntu Server 24.04 LTS üzerinde tek komutla kurulur.
 
@@ -12,10 +12,41 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 
 | Değildir | Neden |
 |---|---|
-| Doküman yönetim sistemi | Politikaları barındırmaz; onları kanıt olarak bağlar |
-| Denetim aracı | Denetçinin yerine geçmez, denetçiye hazır dosya sunar |
+| Doküman editörü | Politikaların kaydını, sürümünü, onayını ve gözden geçirmesini tutar; içeriği yazmaz |
+| Belgelendirme kuruluşu | İç denetimi ve bulguları kayda alır, denetçiye hazır dosya sunar; dış denetçinin yerine geçmez |
 | Risk yönetim aracı | Risk [RiskOps](https://github.com/CodeByPinar/riskops)'ta yaşar; burada yalnızca o riske bağlantı tutulur |
 | ISO standardının kopyası | Standart metni telifli; depoda yalnızca kontrol numaraları ve kısa başlıklar var ([aşağıda](#telif)) |
+
+---
+
+## Modüller
+
+| Modül | Standart | Ne yapar |
+|---|---|---|
+| **Ek A kontrolleri ve SoA** | 6.1.3 d | 93 kontrol, sürümlü SoA, onay akışı, SHA-256 bütünlük özeti, sürüm farkı, yazdırılabilir belge |
+| **Maddeler 4–10** | 4–10 | 25 zorunlu şart; durum, sorumlu, “nasıl karşılanıyor” açıklaması, kanıt ve doküman bağlantısı |
+| **Kontrol testleri** | 9.1 | Test planı (sıklık, yöntem, test eden), yalnızca eklenebilir test kayıtları; “etkin değil” sonucu otomatik aksiyon açar |
+| **İç denetimler** | 9.2 | Denetim programı, bulgular (büyük/küçük uygunsuzluk, gözlem, iyileştirme fırsatı), denetçi bağımsızlığı uyarısı, denetim raporu |
+| **Aksiyonlar** | 10.1–10.2 | Düzeltici faaliyet: kök neden, termin, **etkinlik doğrulaması** (tamamlayandan farklı kişi); denetim, test, YGG ve risk kaynaklı |
+| **Dokümanlar** | 7.5 | Politika/prosedür kaydı: sürüm, sınıf, sahibi, onay (sahibi onaylayamaz), periyodik gözden geçirme |
+| **Yönetimin gözden geçirmesi** | 9.3 | 9.3.2 a–g girdileri (a ve d sistemden önceden doldurulur), kararlar, tutanak; kapandıktan sonra değiştirilemez |
+| **Raporlar** | — | Hazırlık skoru, yönetici özeti, boşluk analizi, SoA CSV dışa/içe aktarma, aksiyon CSV |
+| **Benim işlerim · Arama** | — | Kişiye atanmış kontrol, aksiyon, test, doküman ve onaylar; tüm modüllerde tek kutudan arama |
+| **REST API · 2FA** | — | Salt okunur API (Bearer anahtar); TOTP iki aşamalı doğrulama, rol bazında zorunlu kılınabilir |
+
+### Denetime hazırlık skoru
+
+0–100 arası bir yönetim göstergesi (belgelendirme kararı değildir):
+
+| Bileşen | Ağırlık | Ölçüt |
+|---|---|---|
+| Ek A kontrolleri | 35 | Uygulanabilir kontrollerde uygulandı = 1, kısmen = 0,5 |
+| 4–10. maddeler | 25 | Karşılandı = 1, kısmen = 0,5 |
+| Kontrol testleri | 15 | Test planı olan kontrollerde zamanında ve etkin = 1, kısmen etkin = 0,5 |
+| Aksiyon takibi | 15 | Açık aksiyonlardan gecikmemiş olanların oranı |
+| Dokümanlar | 10 | Yürürlükte ve gözden geçirme tarihi geçmemiş olanların oranı |
+
+Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsızlık −5 (en çok −20). Ayrıca 1. aşama denetimini doğrudan durduracak **engelleyiciler** listelenir: onaylı SoA yok, son 12 ayda iç denetim ya da yönetim gözden geçirmesi yok, açık büyük uygunsuzluk, karşılanmamış madde, yürürlükte politika yok.
 
 ---
 
@@ -32,13 +63,17 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 - **Görevler ayrılığı (Ek A 5.3):** Sürümü onaya sunan kişi aynı sürümü onaylayamaz.
 - Hariç tutulan bir kontrolün uygulama durumu ya da dahil etme gerekçesi olamaz (`CHECK`).
 - Denetim izi yalnızca eklenebilir; `UPDATE` ve `DELETE` tetikleyicilerle engelli.
+- **Aksiyonun etkinliğini, aksiyonu tamamlayan kişi doğrulayamaz.** Doğrulanan ya da iptal edilen aksiyon değiştirilemez; aksiyonlar silinemez ([`005_isms_triggers.sql`](database/migrations/005_isms_triggers.sql)).
+- **Uygunsuzluk, doğrulanmış bir düzeltici faaliyet olmadan kapatılamaz;** bekleyen aksiyonu varken de kapatılamaz. Kapanan bulgu değiştirilemez, bulgular silinemez.
+- Tamamlanmış denetime bulgu eklenemez; tamamlanmış denetim değiştirilemez.
+- Kontrol test kayıtları yalnızca eklenebilir. Kapatılmış yönetim gözden geçirmesi değiştirilemez; yedi girdi ve kararlar dolmadan kapatılamaz (`CHECK`).
 
 **Tutarlılık denetimi**: denetçinin ilk soracakları
 | Seviye | Bulgu |
 |---|---|
-| 🔴 Kritik | Kapsam dışı bırakılmış, ama açık bir riskin azaltımı bu kontrole dayanıyor |
-| 🟠 Yüksek | "Uygulandı" denmiş, ama geçerli kanıtı yok · Hedef tarihi geçmiş |
-| 🟡 Orta | Bağlı kanıtın süresi dolmuş ya da dolmak üzere |
+| 🔴 Kritik | Kapsam dışı bırakılmış, ama açık bir riskin azaltımı bu kontrole dayanıyor · Kontrolde açık büyük uygunsuzluk var |
+| 🟠 Yüksek | "Uygulandı" denmiş, ama geçerli kanıtı yok · "Uygulandı" denmiş, ama son testi "etkin değil" · Hedef tarihi geçmiş · Yüksek öncelikli aksiyon gecikmiş |
+| 🟡 Orta | Bağlı kanıtın süresi dolmuş ya da dolmak üzere · Kontrol testi vadesi geçmiş · Doküman gözden geçirmesi gecikmiş |
 | 🔵 Düşük | Sorumlu atanmamış · Tamamlanmamış, ama hedef tarihi yok |
 
 **Diğer**
@@ -92,6 +127,8 @@ sudo ./deploy/install.sh --domain localhost --demo
 
 Hepsinin parolası `demo-parola-2026`. Demo verisi boş olmayan bir veritabanına yüklenmez.
 
+Demo; 25 maddenin değerlendirmesini, 6 dokümanı (biri taslak, birinin gözden geçirmesi gecikmiş), 5 test planını (biri “etkin değil”, biri hiç test edilmemiş), bulguları kapanmış ve açık kalmış bir iç denetimi, kapatılmış bir yönetim gözden geçirmesini ve her durumda aksiyonları içerir. Hazırlık skoru bu yüzden “Eksikler var” çıkar.
+
 ### Dizinler
 
 | Yol | İçerik | Sahip / izin |
@@ -144,13 +181,57 @@ Yapılandırılmamışsa risk kodları (`RISK-YYYY-NNNN`) elle girilir ve açık
 
 ---
 
+## REST API (salt okunur)
+
+**Ayarlar → API anahtarları** sayfasından anahtar üretilir. Anahtar `byn_` ile başlar ve yalnızca bir kez gösterilir; Beyan yalnızca SHA-256 özetini saklar.
+
+```bash
+curl -H "Authorization: Bearer byn_…" https://beyan.kurum.local/api/v1/readiness
+```
+
+| Uç nokta | Yanıt |
+|---|---|
+| `GET /api/v1/soa` | Yürürlükteki SoA kayıtları ve onay özeti |
+| `GET /api/v1/readiness` | Hazırlık skoru, bileşenler, cezalar, engelleyiciler |
+| `GET /api/v1/actions?status=open` | Aksiyonlar (`active` varsayılan) |
+| `GET /api/v1/risks/{RISK-YYYY-NNNN}/controls` | Bir riske bağlı kontroller ve SoA durumları (RiskOps için) |
+
+## İki aşamalı doğrulama
+
+Her kullanıcı **Güvenlik** sayfasından (kenar çubuğunda adına tıklayın) TOTP'yi etkinleştirebilir; Microsoft/Google Authenticator, Aegis, 1Password gibi uygulamalarla çalışır. Uygulama RFC 6238'i bağımlılık olmadan kendisi gerçekler; aynı kod ikinci kez kabul edilmez. **Ayarlar**'da “Yönetici ve onaylayıcılar için 2FA zorunlu” açılırsa, 2FA'sı olmayan bu roller girişten sonra kurulum sayfasına yönlendirilir.
+
+## Excel'deki SoA'yı içe aktarma
+
+**SoA sürümleri → CSV içe aktar** (açık bir taslak gerekir). `;` ya da `,` ayraçlı, UTF-8 ya da Windows-1254 CSV kabul edilir; Excel'in “CSV (noktalı virgülle ayrılmış)” çıktısı doğrudan çalışır.
+
+| Sütun | Değer |
+|---|---|
+| `kontrol` | `5.1` ya da `A.5.1` |
+| `karar` | `evet` / `hayır` |
+| `gerekce` | Serbest metin |
+| `durum` | `uygulandı` / `kısmen` / `başlanmadı` |
+| `sorumlu_eposta` | Beyan'da kayıtlı kullanıcı |
+| `hedef_tarih` | `GG.AA.YYYY` ya da `YYYY-AA-GG` |
+| `yasal`, `sozlesme`, `is` | `x` ya da `evet` |
+
+Önce kuru çalıştırma yapılır; tek satırda hata varsa hiçbir satır yazılmaz. Her sürümün CSV dışa aktarımı aynı sütunları kullanır, yani dışa aktarılan dosya düzenlenip geri yüklenebilir. Dışa aktarımda `=`, `+`, `-`, `@` ile başlayan hücreler formül enjeksiyonuna karşı kaçışlanır.
+
+---
+
 ## Veri modeli
 
 ```
 controls ──< soa_entries >── soa_versions
    │                              (draft → in_review → approved → superseded)
    ├──< evidence_control >── evidence
-   └──< control_risk_links          (RiskOps risk kodları)
+   ├──< control_risk_links          (RiskOps risk kodları)
+   ├──  control_test_plans ──< control_tests   (yalnızca eklenebilir)
+   └──< document_control >── documents >── document_clause ──┐
+clauses ── clause_status                                      │
+   └──< evidence_clause >── evidence  ◄───────────────────────┘
+audits ──< audit_findings ──< actions >── reviews
+                                 (kaynak: boşluk · denetim · test · YGG · risk)
+api_tokens · sequences (AKS-2026-0001, DEN-2026-01, BUL-…, YGG-…)
 audit_log                           (yalnızca eklenebilir)
 ```
 
@@ -160,7 +241,7 @@ Bir SoA silinmez ya da üzerine yazılmaz; her değişiklik yeni bir sürümdür
 
 ## Geliştirme ve test
 
-Entegrasyon testleri gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi ve denetim izini değiştirmeyi dener ve her birinin reddedildiğini kontrol eder.
+84 entegrasyon testi gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi, denetim izini değiştirmeyi, doğrulanmış aksiyonu düzenlemeyi, uygunsuzluğu aksiyonsuz kapatmayı ve test kaydını silmeyi dener ve her birinin reddedildiğini kontrol eder. TOTP, RFC 6238'in resmî test vektörleriyle doğrulanır.
 
 ```bash
 BEYAN_CONFIG=tests/config.test.php php tests/run.php
