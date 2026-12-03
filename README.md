@@ -224,32 +224,240 @@ Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsız
 
 ---
 
-## Kurulum: Ubuntu Server 24.04 LTS
+## Kurulum
 
-Temiz bir Ubuntu Server 24.04 sanal makinesinde (VirtualBox, Hyper-V, VMware ya da Proxmox):
+Beyan tek bir Ubuntu Server 24.04 LTS sunucusuna, tek bir betikle kurulur. Aşağıdaki adımlar boş bir sanal makineden çalışan bir kuruluma kadar her şeyi anlatır; yaklaşık 20–30 dakika sürer (çoğu Ubuntu kurulumu).
+
+**İçindekiler:** [Gereksinimler](#gereksinimler) · [1. Sunucuyu hazırlama](#1-sunucuyu-hazırlama) · [2. Beyan'ı kurma](#2-beyanı-kurma) · [3. İlk giriş](#3-i%CC%87lk-giri%C5%9F) · [4. Kuruma özel ayarlar](#4-kuruma-özel-ayarlar) · [5. Gerçek TLS sertifikası](#5-gerçek-tls-sertifikası) · [6. Kurulumu doğrulama](#6-kurulumu-doğrulama) · [Güncelleme](#güncelleme) · [Demo kurulum](#demo-kurulum) · [Sorun giderme](#sorun-giderme)
+
+### Gereksinimler
+
+| | En az | Önerilen |
+|---|---|---|
+| İşletim sistemi | Ubuntu Server 24.04 LTS (64 bit) | Aynı, güncel yamalarla |
+| İşlemci | 1 vCPU | 2 vCPU |
+| Bellek | 2 GB | 4 GB |
+| Disk | 10 GB | 25 GB + kanıt dosyaları için pay |
+| Ağ | İnternet (paket kurulumu için) | Sabit IP ya da DNS kaydı |
+| Erişim | `sudo` yetkili bir kullanıcı | SSH anahtarıyla giriş |
+
+Beyan; Nginx, PHP-FPM 8.3 ve MariaDB 10.11'i **yalnızca Ubuntu'nun resmî depolarından** kurar. Ek PPA, Docker, Composer ya da CDN gerekmez. Sunucu başka bir web uygulaması çalıştırmıyorsa en sorunsuz sonuç alınır (betik Nginx'in varsayılan sitesini kapatır).
+
+> Demo kurulumda boşta yaklaşık 600 MB bellek ve 3,5 GB disk kullanılır.
+
+### 1. Sunucuyu hazırlama
+
+<details open>
+<summary><b>a) Sanal makineyi oluşturun</b> (VirtualBox, Hyper-V, VMware ya da Proxmox)</summary>
+
+<br>
+
+1. Ubuntu Server 24.04 LTS ISO'sunu [ubuntu.com/download/server](https://ubuntu.com/download/server) adresinden indirin.
+2. Yeni bir sanal makine açın: **Linux / Ubuntu (64-bit)**, 2 vCPU, 4 GB bellek, 25 GB disk.
+3. Ağ bağdaştırıcısını seçin:
+   - **Köprü (Bridged):** Sunucu yerel ağdan bir IP alır; aynı ağdaki herkes erişebilir. Kurum içi kullanım için önerilir.
+   - **NAT + port yönlendirme:** Sunucuya yalnızca kendi bilgisayarınızdan erişilir. Deneme için uygundur.
+
+VirtualBox'ta NAT ile çalışıyorsanız, makine kapalıyken şu yönlendirmeleri ekleyin (`Beyan-Server` yerine makinenizin adını yazın):
+
+```powershell
+VBoxManage modifyvm "Beyan-Server" --natpf1 "https,tcp,127.0.0.1,8443,,443"
+VBoxManage modifyvm "Beyan-Server" --natpf1 "ssh,tcp,127.0.0.1,2222,,22"
+```
+
+Bu durumda Beyan `https://localhost:8443`, SSH ise `ssh -p 2222 kullanici@127.0.0.1` ile açılır.
+
+</details>
+
+<details open>
+<summary><b>b) Ubuntu Server'ı kurun</b></summary>
+
+<br>
+
+Kurulum sihirbazında varsayılanlar uygundur; yalnızca şunlara dikkat edin:
+
+| Ekran | Seçim |
+|---|---|
+| Kurulum türü | **Ubuntu Server** (minimized değil) |
+| Ağ | DHCP ya da sabit IP; kurum içinde sabit IP önerilir |
+| Disk | Tüm diski kullan; LVM varsayılanı uygundur |
+| Profil | Sunucu adı (ör. `beyan`) ve `sudo` yetkili kullanıcınız |
+| SSH | **Install OpenSSH server** işaretli |
+| Ek paketler (snap) | Hiçbiri seçilmesin |
+
+Kurulum bitince sunucuya bağlanın ve sistemi güncelleyin:
+
+```bash
+ssh kullanici@SUNUCU_IP
+sudo apt-get update && sudo apt-get -y upgrade
+sudo reboot
+```
+
+Saat dilimini değiştirmeniz gerekmez: uygulama, veritabanı oturumu ve zamanlayıcılar Türkiye saatine (Europe/Istanbul) sabitlenmiştir; KVKK 72 saat sayacı ve gece yedeği sunucunun saat diliminden etkilenmez. Saatin doğru olması (NTP) ise önemlidir: `timedatectl` çıktısında `System clock synchronized: yes` görünmelidir.
+
+</details>
+
+### 2. Beyan'ı kurma
+
+Sunucuya yeniden bağlanın, kodu indirin ve kurulum betiğini çalıştırın:
 
 ```bash
 sudo apt-get install -y git
 git clone https://github.com/CodeByPinar/beyan.git
 cd beyan
-sudo ./deploy/install.sh --domain beyan.kurum.local --admin-email ben@kurum.local
+sudo ./deploy/install.sh --domain beyan.kurum.local --admin-email ben@kurum.local --admin-name "Ad Soyad"
 ```
 
-Betik şunları yapar:
+`--domain` için kullanıcıların tarayıcıya yazacağı adı verin. DNS kaydınız yoksa sunucunun IP adresini de yazabilirsiniz.
 
-1. Nginx, PHP-FPM 8.3 ve MariaDB 10.11'i Ubuntu'nun resmî depolarından kurar.
-2. Kodu `root` sahipliğinde `/opt/beyan`'a kopyalar; uygulama kendi kodunu değiştiremez.
-3. Biri migration, biri uygulama için olmak üzere iki ayrı veritabanı hesabı açar; parolaları rastgele üretir ve `/etc/beyan/config.php` dosyasına (640) yazar.
-4. `beyan` kullanıcısıyla çalışan ayrı bir PHP-FPM havuzu kurar (`open_basedir`, tehlikeli fonksiyonlar kapalı).
-5. Nginx'te yalnızca `public/` klasörünü yayınlar; `index.php` dışındaki hiçbir `.php` dosyası çalıştırılamaz.
-6. Kendinden imzalı TLS sertifikası üretir (alan adınız varsa `certbot --nginx` kullanın).
-7. Üç systemd zamanlayıcısını etkinleştirir: kanıt süresi denetimi, gece yedeği ve RiskOps senkronu.
-8. UFW'de yalnızca SSH ve HTTP/HTTPS'e izin verir.
-9. İlk yöneticiyi açar; geçici parola ekrana **bir kez** yazılır.
+**Betik seçenekleri**
 
-Betik idempotenttir: güncelleme için `git pull && sudo ./deploy/install.sh` yeterli.
+| Seçenek | Açıklama |
+|---|---|
+| `--domain AD` | Nginx'in yanıt vereceği ad ve sertifikadaki ad. Varsayılan: sunucunun adı |
+| `--admin-email E` | İlk yöneticinin e-postası (yalnızca ilk kurulumda kullanılır) |
+| `--admin-name "AD"` | İlk yöneticinin adı. Varsayılan: `Yönetici` |
+| `--demo` | Yönetici yerine hayali "Örnek Lojistik A.Ş." verisini yükler ([aşağıda](#demo-kurulum)) |
+| `--no-tls` | Kendinden imzalı sertifika üretmez, yalnızca HTTP. Önünde TLS sonlandıran bir yük dengeleyici varsa kullanın |
+| `--no-firewall` | UFW'ye dokunmaz. Güvenlik duvarını kendiniz yönetiyorsanız kullanın |
+| `-h`, `--help` | Yardımı gösterir |
 
-**Demo kurulum** (sunum için; yönetici yerine hayali "Örnek Lojistik A.Ş." verisini yükler):
+**Betiğin yaptıkları**
+
+1. Nginx, PHP-FPM 8.3 (`mysql`, `mbstring`, `intl`, `xml`, `zip`, `ldap` eklentileriyle) ve MariaDB 10.11'i kurar.
+2. `beyan` sistem kullanıcısını açar; kodu `root` sahipliğinde `/opt/beyan`'a kopyalar. Uygulama kendi kodunu değiştiremez.
+3. Biri migration, biri uygulama için iki ayrı veritabanı hesabı açar. Parolaları rastgele üretir ve `/etc/beyan/config.php` dosyasına (`root:beyan`, 640) yazar. Uygulama hesabının `TRIGGER`, `DROP`, `ALTER` yetkisi yoktur.
+4. Bekleyen migration'ları uygular (tablolar, koruma tetikleyicileri, 93 Ek A kontrolü, BİG/KVKK/NIST çerçeveleri).
+5. `beyan` kullanıcısıyla çalışan ayrı bir PHP-FPM havuzu kurar: `open_basedir`, tehlikeli fonksiyonlar kapalı, 20 MB yükleme sınırı.
+6. Nginx'te yalnızca `public/` klasörünü yayınlar; `index.php` dışındaki hiçbir `.php` dosyası çalıştırılamaz. HTTP isteklerini HTTPS'e yönlendirir.
+7. `--domain` adına kendinden imzalı bir TLS sertifikası üretir (`/etc/ssl/beyan/`).
+8. Beş systemd zamanlayıcısını etkinleştirir ([aşağıda](#zamanlanmış-işler)).
+9. UFW'de yalnızca SSH, HTTP ve HTTPS'e izin verir.
+10. İlk yöneticiyi açar ve geçici parolasını ekrana **bir kez** yazar.
+
+Betik bittiğinde şuna benzer bir çıktı görürsünüz:
+
+```text
+==> İlk yönetici
+Kullanıcı oluşturuldu: ben@kurum.local (admin)
+Geçici parola: ••••••••••••••••
+Bu parola bir daha gösterilmeyecek.
+
+==> Kurulum tamam
+    Adres:  https://beyan.kurum.local/   (ya da https://192.168.1.50/)
+    Ayarlar: /etc/beyan/config.php · Kanıtlar: /var/lib/beyan/evidence · Yedekler: /var/backups/beyan
+```
+
+> Geçici parolayı hemen bir parola yöneticisine kaydedin. Kaybederseniz [Sorun giderme](#sorun-giderme) bölümüne bakın.
+
+### 3. İlk giriş
+
+1. **Adı çözümleyin.** DNS kaydı yoksa, Beyan'ı açacağınız bilgisayarın `hosts` dosyasına sunucuyu ekleyin:
+   - Windows: `C:\Windows\System32\drivers\etc\hosts` (Not Defteri'ni yönetici olarak açın)
+   - macOS / Linux: `/etc/hosts`
+
+   ```text
+   192.168.1.50   beyan.kurum.local
+   ```
+
+2. **Tarayıcıda açın:** `https://beyan.kurum.local`. Sertifika kendinden imzalı olduğu için tarayıcı bir uyarı gösterir; bu beklenen durumdur. Gerçek sertifika için [5. adım](#5-gerçek-tls-sertifikası).
+3. **Giriş yapın** ve hemen **Hesabım → Güvenlik** sayfasından:
+   - geçici parolayı değiştirin,
+   - iki aşamalı doğrulamayı (TOTP) açın.
+4. **Ayarlar** sayfasından kuruluş adını, risk iştahını (1–25) ve eğitim uyum hedefini (%) girin.
+5. **Kullanıcılar** sayfasından ekibinizi ekleyin. Roller:
+
+| Rol | Yapabilecekleri |
+|---|---|
+| İzleyici | Her şeyi görür; olay bildirir, politikaları onaylar |
+| Düzenleyici | SoA, risk, varlık, tedarikçi, olay, eğitim ve aksiyon kayıtlarını düzenler |
+| Onaylayıcı | Düzenleyicinin yaptıkları + SoA ve doküman onayı, denetçi paketi |
+| Yönetici | Hepsi + kullanıcılar, ayarlar, API anahtarları, e-posta ve dizin |
+
+**Ayarlar** sayfasında 2FA'yı zorunlu kılarsanız, iki aşamalı doğrulaması olmayan yönetici ve onaylayıcılar girişten sonra doğrudan kurulum sayfasına yönlendirilir.
+
+### 4. Kuruma özel ayarlar
+
+Tüm ayarlar tek dosyadadır: `/etc/beyan/config.php`. Düzenledikten sonra PHP'nin değişikliği görmesi için havuzu yeniden yükleyin:
+
+```bash
+sudo nano /etc/beyan/config.php
+sudo php -l /etc/beyan/config.php          # sözdizimi denetimi
+sudo systemctl reload php8.3-fpm
+```
+
+| Anahtar | Ne için | Ayrıntı |
+|---|---|---|
+| `app_url` | E-postalardaki bağlantılar | Kullanıcıların açtığı tam adres, ör. `https://beyan.kurum.local` |
+| `mail` | E-posta bildirimleri | [E-posta bildirimleri](#e-posta-bildirimleri) |
+| `ldap` | Active Directory / LDAP girişi | [LDAP / Active Directory](#ldap--active-directory) |
+| `riskops` | RiskOps bağlantısı (isteğe bağlı) | [RiskOps bağlantısı](#riskops-bağlantısı) |
+| `notify_email` | Süresi dolan kanıt uyarılarının gideceği adres | Boşsa yalnızca günlüğe yazılır |
+| `max_upload_bytes` | Kanıt dosyası üst sınırı | Varsayılan 20 MB; artırırsanız Nginx ve PHP-FPM sınırlarını da yükseltin |
+
+> `db` ve `db_migrate` bloklarındaki parolaları değiştirmeyin; betik bunları MariaDB hesaplarıyla eşleşecek şekilde üretmiştir.
+
+Sonra uygulama içinden:
+- **Yönetim → E-posta → Deneme iletisi gönder** ile SMTP ayarını sınayın.
+- **Yönetim → Dizin (LDAP) → Servis hesabı bağlantısını sına** ile dizin ayarını sınayın.
+
+### 5. Gerçek TLS sertifikası
+
+Sunucunuzun internetten erişilebilen bir alan adı varsa Let's Encrypt kullanın:
+
+```bash
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d beyan.kurum.com.tr
+```
+
+Kurum içi sertifika otoriteniz varsa, sertifikayı ve anahtarı Nginx'in kullandığı yollara koyun:
+
+```bash
+sudo cp beyan.crt /etc/ssl/beyan/beyan.crt          # sunucu + ara sertifikalar (fullchain)
+sudo cp beyan.key /etc/ssl/beyan/beyan.key
+sudo chmod 600 /etc/ssl/beyan/beyan.key
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 6. Kurulumu doğrulama
+
+```bash
+# Servisler ayakta mı?
+systemctl is-active nginx php8.3-fpm mariadb
+
+# Uygulama yanıt veriyor mu? (giriş sayfası 200, korumalı sayfa 303)
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/login
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/risks
+
+# Kaynak kodu dışarıdan okunamıyor mu? (404 beklenir)
+curl -sk -o /dev/null -w '%{http_code}\n' https://localhost/bootstrap.php
+
+# Zamanlayıcılar kurulu mu? (5 satır beklenir)
+systemctl list-timers 'beyan-*' --no-pager
+
+# İlk yedeği hemen alıp doğrulayın
+sudo systemctl start beyan-backup.service
+sudo sh -c 'cd /var/backups/beyan/$(ls -t /var/backups/beyan | head -1) && sha256sum -c SHA256SUMS'
+```
+
+Panelde **Denetime hazırlık** kartı görünüyorsa kurulum tamamdır. Yeni bir kurulumda skor düşük ve engelleyiciler listesi uzun olur; bu, henüz SoA ve kayıt girilmediği içindir.
+
+### Güncelleme
+
+Betik idempotenttir: tekrar çalıştırmak verilere dokunmaz, yalnızca kodu günceller ve bekleyen migration'ları uygular. Mevcut `config.php` korunur, yeni sürümün eklediği ayar anahtarları varsayılan değerleriyle eklenir.
+
+```bash
+sudo systemctl start beyan-backup.service      # önce yedek
+cd ~/beyan
+git pull
+sudo ./deploy/install.sh --domain beyan.kurum.local
+```
+
+Güncellemeden sonra sürüm numarası sayfa altbilgisinde görünür.
+
+### Demo kurulum
+
+Sunum ya da deneme için, yönetici yerine hayali "Örnek Lojistik A.Ş." verisini yükler:
 
 ```bash
 sudo ./deploy/install.sh --domain localhost --demo
@@ -263,9 +471,9 @@ sudo ./deploy/install.sh --domain localhost --demo
 | `zeynep@ornek-lojistik.test` | Düzenleyici (v2 taslağı) |
 | `denetci@ornek-lojistik.test` | İzleyici |
 
-Hepsinin parolası `demo-parola-2026`. Demo verisi boş olmayan bir veritabanına yüklenmez.
+Hepsinin parolası `demo-parola-2026`. Demo verisi boş olmayan bir veritabanına yüklenmez. **Demo kurulumu gerçek veriyle kullanmayın**: parolalar herkesçe bilinir.
 
-Demo; 25 maddenin değerlendirmesini, 6 dokümanı (biri taslak, birinin gözden geçirmesi gecikmiş), 5 test planını (biri “etkin değil”, biri hiç test edilmemiş), bulguları kapanmış ve açık kalmış bir iç denetimi, kapatılmış bir yönetim gözden geçirmesini ve her durumda aksiyonları içerir. Hazırlık skoru bu yüzden “Eksikler var” çıkar.
+Demo; 25 maddenin değerlendirmesini, 6 dokümanı (biri taslak, birinin gözden geçirmesi gecikmiş), 5 test planını, bulguları kapanmış ve açık kalmış bir iç denetimi, kapatılmış bir yönetim gözden geçirmesini, her durumda aksiyonları, 8 varlığı, 6 riski, 4 tedarikçiyi, KVKK sayacı işleyen bir ihlal dahil 3 olayı, 12 personeli ve 4 eğitimi içerir. Hazırlık skoru bu yüzden "Eksikler var" çıkar.
 
 ### Dizinler
 
@@ -299,6 +507,34 @@ cd /var/backups/beyan/<tarih>
 sha256sum -c SHA256SUMS
 gunzip -c beyan.sql.gz | sudo mariadb beyan
 sudo tar -C /var/lib/beyan -xzf evidence.tar.gz
+```
+
+### Sorun giderme
+
+| Belirti | Olası neden | Çözüm |
+|---|---|---|
+| Tarayıcı "bağlantı reddedildi" diyor | Ad çözümlenmiyor ya da güvenlik duvarı | `hosts` kaydını ve `sudo ufw status` çıktısını denetleyin; NAT'ta port yönlendirmesini kontrol edin |
+| `502 Bad Gateway` | PHP-FPM çalışmıyor | `sudo systemctl status php8.3-fpm` ve `sudo journalctl -u php8.3-fpm -n 50` |
+| "Yapılandırma bulunamadı" | `/etc/beyan/config.php` yok ya da okunamıyor | Betiği yeniden çalıştırın; izin `root:beyan 640` olmalı |
+| "Veritabanına bağlanılamadı" | MariaDB kapalı | `sudo systemctl status mariadb` |
+| Kanıt yüklenirken `413` | Dosya 20 MB'tan büyük | `max_upload_bytes`, Nginx `client_max_body_size` ve PHP-FPM `upload_max_filesize` birlikte artırılmalı |
+| E-posta gitmiyor | `mail.transport = off` ya da SMTP hatası | **Yönetim → E-posta** sayfasındaki hata mesajına bakın; `sudo journalctl -u beyan-mail.service -n 50` |
+| LDAP kullanıcısı giremiyor | Grup eşlemesi yok, e-posta yok ya da aynı e-postalı yerel hesap var | **Yönetim → Dizin (LDAP) → Dene**; reddin nedeni **Denetim izi** sayfasında `ldap.denied` olarak yazılır |
+| Yönetici parolası unutuldu | — | Yeni bir yönetici açın, onunla girip eski hesabın parolasını **Kullanıcılar** sayfasından sıfırlayın |
+
+Yeni yönetici açmak için:
+
+```bash
+sudo -u beyan php /opt/beyan/bin/create-user.php yeni@kurum.local "Ad Soyad" admin
+```
+
+Günlükler:
+
+```bash
+sudo tail -f /var/log/nginx/error.log                 # web sunucusu
+sudo journalctl -u php8.3-fpm -f                       # PHP hataları
+systemctl list-timers 'beyan-*' --no-pager             # zamanlayıcılar
+sudo journalctl -u 'beyan-*' --since today             # zamanlanmış işlerin çıktısı
 ```
 
 ---
