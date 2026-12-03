@@ -30,6 +30,19 @@ final class Config
         );
     }
 
+    /** Yalnızca testler için: çalışma anında bir anahtarı ezer (ör. 'ldap'). */
+    public static function set(string $key, mixed $value): void
+    {
+        $ref = &self::$values;
+        foreach (explode('.', $key) as $part) {
+            if (!isset($ref[$part]) || !is_array($ref[$part])) {
+                $ref[$part] = [];
+            }
+            $ref = &$ref[$part];
+        }
+        $ref = $value;
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $value = self::$values;

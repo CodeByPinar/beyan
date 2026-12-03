@@ -104,6 +104,10 @@ final class Db
         if ($e instanceof PDOException && ($e->errorInfo[1] ?? 0) === 4025) {
             return 'Kayıt veritabanı kısıtına uymuyor: ' . ($e->errorInfo[2] ?? '');
         }
+        if ($e instanceof PDOException && ($e->errorInfo[1] ?? 0) === 1062) {
+            preg_match("/Duplicate entry '(.*)' for key/", (string) ($e->errorInfo[2] ?? ''), $m);
+            return 'Bu değer zaten kayıtlı' . (isset($m[1]) ? ': ' . $m[1] : '') . '.';
+        }
         return null;
     }
 }

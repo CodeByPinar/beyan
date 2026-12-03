@@ -24,8 +24,10 @@ final class Actions
         'audit'  => 'İç denetim bulgusu',
         'test'   => 'Kontrol testi',
         'review' => 'Yönetimin gözden geçirmesi',
-        'risk'   => 'Risk işleme (RiskOps)',
-        'other'  => 'Diğer',
+        'risk'     => 'Risk işleme',
+        'incident' => 'Bilgi güvenliği olayı',
+        'supplier' => 'Tedarikçi',
+        'other'    => 'Diğer',
     ];
     public const PRIORITIES = ['high' => 'Yüksek', 'medium' => 'Orta', 'low' => 'Düşük'];
 
@@ -41,20 +43,34 @@ final class Actions
         $priority = isset(self::PRIORITIES[$in['priority'] ?? '']) ? $in['priority'] : 'medium';
         $ref = static fn (string $k): ?int => ctype_digit((string) ($in[$k] ?? '')) && (int) $in[$k] > 0 ? (int) $in[$k] : null;
         $risk = strtoupper(trim((string) ($in['risk_code'] ?? '')));
-        if ($risk !== '' && !preg_match('/^RISK-\d{4}-\d{4,}$/', $risk)) {
-            throw new \DomainException('Risk kodu RISK-YYYY-NNNN biçiminde olmalı.');
+        if ($risk !== '' && !preg_match('/^(RISK|RSK)-\d{4}-\d{4,}$/', $risk)) {
+            throw new \DomainException('Risk kodu RSK-YYYY-NNNN (iç kayıt) ya da RISK-YYYY-NNNN (RiskOps) biçiminde olmalı.');
+        }
+        if (($source === 'incident' && $ref('incident_id') === null) || ($source === 'supplier' && $ref('supplier_id') === null)) {
+            throw new \DomainException('Olay/tedarikçi kaynaklı aksiyon ilgili kaydın sayfasından açılır.');
+        }
+        if ($source === 'risk' && $risk === '') {
+            throw new \DomainException('Risk kaynaklı aksiyon için risk kodu girin.');
+        }
+        if (str_starts_with($risk, 'RSK-') && !Db::value('SELECT 1 FROM risks WHERE code = ?', [$risk])) {
+            throw new \DomainException("Risk kaydında $risk yok.");
         }
 
         return Db::tx(static function () use ($in, $title, $source, $owner, $due, $priority, $ref, $risk, $userId): string {
             $code = Seq::next('AKS');
             Db::insert(
                 'INSERT INTO actions (code, title, description, source, priority, control_id, clause_id, finding_id,
-                        review_id, test_id, risk_code, root_cause, owner_user_id, due_date, created_by)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        review_id, test_id, incident_id, supplier_id, risk_code, root_cause, owner_user_id, due_date, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$code, mb_substr($title, 0, 255), self::nn($in['description'] ?? null), $source, $priority,
                  $ref('control_id'), $ref('clause_id'), $ref('finding_id'), $ref('review_id'), $ref('test_id'),
+                 $ref('incident_id'), $ref('supplier_id'),
                  $risk === '' ? null : $risk, self::nn($in['root_cause'] ?? null), $owner, $due, $userId]
             );
+            if ($ref('incident_id') !== null) {
+                Db::exec("INSERT INTO incident_events (incident_id, user_id, kind, body) VALUES (?, ?, 'action', ?)",
+                    [$ref('incident_id'), $userId, "$code aksiyonu açıldı: " . mb_substr($title, 0, 200)]);
+            }
             Audit::log('action.create', 'action', $code, ['source' => $source]);
             return $code;
         });
@@ -65,7 +81,9 @@ final class Actions
         return Db::one(
             'SELECT a.*, o.name AS owner_name, cb.name AS completed_name, vb.name AS verified_name, cr.name AS created_name,
                     c.code AS control_code, c.title AS control_title, cl.code AS clause_code, cl.title AS clause_title,
-                    f.code AS finding_code, f.title AS finding_title, r.code AS review_code, t.tested_on AS test_date
+                    f.code AS finding_code, f.title AS finding_title, r.code AS review_code, t.tested_on AS test_date,
+                    i.code AS incident_code, i.title AS incident_title, s.code AS supplier_code, s.name AS supplier_name,
+                    rk.title AS risk_title
                FROM actions a
                JOIN users o ON o.id = a.owner_user_id
                JOIN users cr ON cr.id = a.created_by
@@ -76,6 +94,9 @@ final class Actions
           LEFT JOIN audit_findings f ON f.id = a.finding_id
           LEFT JOIN reviews r ON r.id = a.review_id
           LEFT JOIN control_tests t ON t.id = a.test_id
+          LEFT JOIN incidents i ON i.id = a.incident_id
+          LEFT JOIN suppliers s ON s.id = a.supplier_id
+          LEFT JOIN risks rk ON rk.code = a.risk_code
               WHERE a.code = ?',
             [$code]
         );
@@ -121,12 +142,15 @@ final class Actions
         }
         return Db::all(
             "SELECT a.*, o.name AS owner_name, c.code AS control_code, cl.code AS clause_code, f.code AS finding_code,
+                    i.code AS incident_code, s.code AS supplier_code,
                     (a.status IN ('open','in_progress') AND a.due_date < CURDATE()) AS overdue
                FROM actions a
                JOIN users o ON o.id = a.owner_user_id
           LEFT JOIN controls c ON c.id = a.control_id
           LEFT JOIN clauses cl ON cl.id = a.clause_id
           LEFT JOIN audit_findings f ON f.id = a.finding_id
+          LEFT JOIN incidents i ON i.id = a.incident_id
+          LEFT JOIN suppliers s ON s.id = a.supplier_id
               WHERE " . implode(' AND ', $where) . "
            ORDER BY FIELD(a.status, 'open','in_progress','done','verified','cancelled'),
                     FIELD(a.priority, 'high','medium','low'), a.due_date",

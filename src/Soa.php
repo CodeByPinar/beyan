@@ -224,7 +224,7 @@ final class Soa
 
     public static function hasOpenRisk(int $controlId): bool
     {
-        return (bool) Db::value('SELECT 1 FROM control_risk_links WHERE control_id = ? AND risk_open = 1 LIMIT 1',
+        return (bool) Db::value('SELECT 1 FROM ' . Risks::OPEN_LINKS . ' l WHERE l.control_id = ? LIMIT 1',
             [$controlId]);
     }
 
@@ -235,7 +235,7 @@ final class Soa
             "UPDATE soa_entries e
                 JOIN soa_versions v ON v.id = e.soa_version_id AND v.status = 'draft'
                 SET e.reason_risk = IF(e.applicable = 1 AND EXISTS (
-                        SELECT 1 FROM control_risk_links l WHERE l.control_id = e.control_id AND l.risk_open = 1), 1, 0)
+                        SELECT 1 FROM " . Risks::OPEN_LINKS . " l WHERE l.control_id = e.control_id), 1, 0)
               WHERE e.soa_version_id = ?",
             [$versionId]
         );

@@ -1,0 +1,15 @@
+[Unit]
+Description=Beyan - e-posta kuyrugunu gonder
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=beyan
+Group=beyan
+ExecStart=/usr/bin/php /opt/beyan/bin/notify.php --flush
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/opt/beyan /etc/beyan

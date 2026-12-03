@@ -28,6 +28,9 @@ $isOwner = (int) $d['owner_user_id'] === (int) $me['id'];
       <dt>Sürüm</dt><dd><?= e($d['version']) ?></dd>
       <dt>Onaylayan</dt><dd><?= e($d['approver_name'] ?? '—') ?><?= $d['approved_on'] ? ' · ' . e(fmt_date($d['approved_on'])) : '' ?></dd>
       <dt>Gözden geçirme</dt><dd><?= (int) $d['review_months'] ?> ayda bir · sıradaki <?= e(fmt_date($d['next_review'])) ?></dd>
+      <dt>Okundu onayı</dt><dd><?= (int) ($d['requires_ack'] ?? 0)
+          ? '<a href="/acks/' . e($d['code']) . '">Personelden isteniyor — onay durumunu gör →</a>'
+          : '<span class="muted">İstenmiyor</span>' ?></dd>
       <dt>Dosya</dt><dd><?= $d['evidence_id'] && $d['evidence_title'] ? '<a href="/evidence/' . (int) $d['evidence_id'] . '/download">' . e($d['evidence_title']) . '</a>' : '—' ?></dd>
       <dt>Özet</dt><dd class="pre"><?= e($d['summary'] ?? '—') ?></dd>
       <dt>Ek A</dt><dd class="codes"><?php foreach ($controls as $c): ?><a href="/controls/<?= e($c['code']) ?>" title="<?= e($c['title']) ?>">A.<?= e($c['code']) ?></a> <?php endforeach; ?><?= $controls ? '' : '—' ?></dd>

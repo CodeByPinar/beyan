@@ -35,7 +35,9 @@ $overdue = in_array($a['status'], ['open', 'in_progress'], true) && is_overdue($
       <?php if ($a['finding_code']): ?><dt>Denetim bulgusu</dt><dd><a href="/findings/<?= e($a['finding_code']) ?>"><?= e($a['finding_code']) ?> <?= e($a['finding_title']) ?></a></dd><?php endif; ?>
       <?php if ($a['review_code']): ?><dt>Gözden geçirme</dt><dd><a href="/reviews/<?= e($a['review_code']) ?>"><?= e($a['review_code']) ?></a></dd><?php endif; ?>
       <?php if ($a['test_date'] && $a['control_code']): ?><dt>Kontrol testi</dt><dd><a href="/controls/<?= e($a['control_code']) ?>/tests"><?= e(fmt_date($a['test_date'])) ?> tarihli test</a></dd><?php endif; ?>
-      <?php if ($a['risk_code']): ?><dt>Risk</dt><dd class="code"><?= e($a['risk_code']) ?></dd><?php endif; ?>
+      <?php if ($a['risk_code']): ?><dt>Risk</dt><dd><?= str_starts_with($a['risk_code'], 'RSK-') ? '<a href="/risks/' . e($a['risk_code']) . '"><span class="code">' . e($a['risk_code']) . '</span> ' . e($a['risk_title'] ?? '') . '</a>' : '<span class="code">' . e($a['risk_code']) . '</span>' ?></dd><?php endif; ?>
+      <?php if ($a['incident_code']): ?><dt>Olay</dt><dd><a href="/incidents/<?= e($a['incident_code']) ?>"><span class="code"><?= e($a['incident_code']) ?></span> <?= e($a['incident_title']) ?></a></dd><?php endif; ?>
+      <?php if ($a['supplier_code']): ?><dt>Tedarikçi</dt><dd><a href="/suppliers/<?= e($a['supplier_code']) ?>"><span class="code"><?= e($a['supplier_code']) ?></span> <?= e($a['supplier_name']) ?></a></dd><?php endif; ?>
       <dt>Açıklama</dt><dd class="pre"><?= e($a['description'] ?? '—') ?></dd>
       <dt>Kök neden</dt><dd class="pre"><?= e($a['root_cause'] ?? '—') ?></dd>
     </dl>

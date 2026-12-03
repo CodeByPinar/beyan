@@ -28,6 +28,8 @@ $clauses = Db::all('SELECT id, code, title FROM clauses ORDER BY sort_key');
       </select></label>
     </div>
     <label>Özet / amaç <textarea name="summary" rows="3"><?= e($d['summary'] ?? '') ?></textarea></label>
+    <label class="check"><input type="checkbox" name="requires_ack" value="1"<?= (int) ($d['requires_ack'] ?? 0) ? ' checked' : '' ?>>
+      Personelden okundu onayı iste <small class="muted">(7.3 farkındalık — her yeni sürümde onay yenilenir)</small></label>
     <fieldset>
       <legend>İlgili BGYS maddeleri</legend>
       <div class="checks">

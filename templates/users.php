@@ -1,18 +1,19 @@
 <div class="page-head"><div><h1>Kullanıcılar</h1>
-<p class="muted">Onaylayıcı, kendi onaya sunduğu sürümü onaylayamaz (görevler ayrılığı).</p></div></div>
+<p class="muted">Onaylayıcı, kendi onaya sunduğu sürümü onaylayamaz (görevler ayrılığı).<?= $ldap ? ' Dizin girişi açık: dizin hesapları ilk girişte oluşur, rolleri grup üyeliğinden eşitlenir. Yerel yönetici hesabını acil durum (cam kırma) için koruyun.' : '' ?></p></div></div>
 
 <section class="card">
   <table class="list">
-    <thead><tr><th>Ad</th><th>E-posta</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th>Parola sıfırla</th><th></th></tr></thead>
+    <thead><tr><th>Ad</th><th>E-posta</th><th>Kaynak</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th>Parola sıfırla</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($users as $u): $fid = 'u' . (int) $u['id']; ?>
       <tr>
         <td><?= e($u['name']) ?></td>
         <td><?= e($u['email']) ?></td>
-        <td><select name="role" form="<?= $fid ?>"><?php foreach (ROLES as $k => $l): ?><option value="<?= $k ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></td>
+        <td><?= $u['auth_source'] === 'ldap' ? '<span class="badge t-low">Dizin</span>' : '<span class="badge t-muted">Yerel</span>' ?></td>
+        <td><select name="role" form="<?= $fid ?>"<?= $u['auth_source'] === 'ldap' ? ' disabled title="Rol dizin grubundan gelir"' : '' ?>><?php foreach (ROLES as $k => $l): ?><option value="<?= $k ?>"<?= $u['role'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select></td>
         <td><select name="is_active" form="<?= $fid ?>"><option value="1"<?= (int) $u['is_active'] ? ' selected' : '' ?>>Etkin</option><option value="0"<?= (int) $u['is_active'] ? '' : ' selected' ?>>Pasif</option></select></td>
         <td class="nowrap muted"><?= e(fmt_date($u['last_login_at'], true)) ?></td>
-        <td><input type="password" name="password" form="<?= $fid ?>" placeholder="boş = değişmez" minlength="12" autocomplete="new-password"></td>
+        <td><?php if ($u['auth_source'] === 'ldap'): ?><input type="hidden" name="role" value="<?= e($u['role']) ?>" form="<?= $fid ?>"><span class="muted small">dizinde</span><?php else: ?><input type="password" name="password" form="<?= $fid ?>" placeholder="boş = değişmez" minlength="12" autocomplete="new-password"><?php endif; ?></td>
         <td><form id="<?= $fid ?>" method="post" action="/users/<?= (int) $u['id'] ?>"><?= csrf_field() ?><button class="btn">Kaydet</button></form></td>
       </tr>
     <?php endforeach; ?>

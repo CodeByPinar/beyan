@@ -11,9 +11,19 @@ $groups = [
         '/search' => ['Arama', 'view', null, 'search'],
     ],
     'Uygunluk' => [
-        '/controls' => ['Ek A kontrolleri', 'view', null, 'shield'],
-        '/clauses'  => ['Maddeler 4–10', 'view', null, 'list'],
-        '/soa'      => ['SoA sürümleri', 'view', null, 'file'],
+        '/controls'   => ['Ek A kontrolleri', 'view', null, 'shield'],
+        '/clauses'    => ['Maddeler 4–10', 'view', null, 'list'],
+        '/soa'        => ['SoA sürümleri', 'view', null, 'file'],
+        '/compliance' => ['Mevzuat eşleme', 'view', null, 'scale'],
+    ],
+    'Risk' => [
+        '/inventory' => ['Varlıklar', 'view', null, 'box'],
+        '/risks'  => ['Riskler', 'view', 'risks', 'grid'],
+    ],
+    'Operasyon' => [
+        '/incidents' => ['Olaylar', 'view', 'incidents', 'bolt'],
+        '/suppliers' => ['Tedarikçiler', 'view', null, 'truck'],
+        '/training'  => ['Eğitim', 'view', null, 'grad'],
     ],
     'Güvence' => [
         '/tests'   => ['Kontrol testleri', 'view', null, 'flask'],
@@ -28,12 +38,15 @@ $groups = [
         '/evidence'  => ['Kanıtlar', 'view', null, 'clip'],
     ],
     'Raporlar' => [
-        '/reports' => ['Raporlar', 'view', null, 'chart'],
+        '/reports'            => ['Raporlar', 'view', null, 'chart'],
+        '/reports/audit-pack' => ['Denetçi paketi', 'approve', null, 'package'],
     ],
     'Yönetim' => [
         '/users'        => ['Kullanıcılar', 'admin', null, 'users'],
         '/settings/api' => ['API anahtarları', 'admin', null, 'key'],
         '/settings'     => ['Ayarlar', 'admin', null, 'sliders'],
+        '/admin/mail'      => ['E-posta', 'admin', null, 'mail'],
+        '/admin/directory' => ['Dizin (LDAP)', 'admin', null, 'tree'],
         '/audit'        => ['Denetim izi', 'admin', null, 'history'],
     ],
 ];
@@ -43,8 +56,11 @@ if ($me) {
     $b = Db::one(
         "SELECT (SELECT COUNT(*) FROM actions WHERE status IN ('open','in_progress') AND due_date < CURDATE()) AS overdue,
                 (SELECT COUNT(*) FROM audit_findings WHERE status = 'open' AND type IN ('major_nc','minor_nc')) AS findings,
-                (SELECT COUNT(*) FROM actions WHERE owner_user_id = ? AND status IN ('open','in_progress')) AS me",
-        [$me['id']]
+                (SELECT COUNT(*) FROM actions WHERE owner_user_id = ? AND status IN ('open','in_progress'))
+                + (SELECT COUNT(*) FROM risks WHERE owner_user_id = ? AND status = 'treating') AS me,
+                (SELECT COUNT(*) FROM risks WHERE status = 'open') AS risks,
+                (SELECT COUNT(*) FROM incidents WHERE status IN ('new','triage')) AS incidents",
+        [$me['id'], $me['id']]
     );
     $badges = array_map('intval', $b ?? []);
 }
@@ -60,6 +76,13 @@ foreach ($groups as $items) {
 }
 if ($best === '' && str_starts_with($path, '/findings/')) {
     $best = '/audits';
+}
+if ($best === '' || $best === '/') {
+    foreach (['/trainings' => '/training', '/people' => '/training', '/acks' => '/training'] as $pre => $to) {
+        if (str_starts_with($path, $pre)) {
+            $best = $to;
+        }
+    }
 }
 ?><!doctype html>
 <html lang="tr">

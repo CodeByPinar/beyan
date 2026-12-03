@@ -1,12 +1,15 @@
 <?php
 declare(strict_types=1);
 
-const BEYAN_VERSION = '0.2.1';
+const BEYAN_VERSION = '0.3.0';
 const BEYAN_ROOT = __DIR__ . '/..';
 
 spl_autoload_register(static function (string $class): void {
     if (str_starts_with($class, 'Beyan\\')) {
-        $file = __DIR__ . '/' . str_replace('\\', '/', substr($class, 6)) . '.php';
+        // Aynı dosyada duran yardımcı sınıflar.
+        $short = substr($class, 6);
+        $short = ['Smtp' => 'Mailer', 'Directory' => 'Ldap', 'LdapDirectory' => 'Ldap', 'FakeDirectory' => 'Ldap'][$short] ?? $short;
+        $file = __DIR__ . '/' . str_replace('\\', '/', $short) . '.php';
         if (is_file($file)) {
             require $file;
         }

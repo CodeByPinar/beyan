@@ -215,6 +215,15 @@ function status_badge(string $kind, ?string $status): string
         'review' => ['draft' => 'part', 'closed' => 'ok'],
         'impl'   => ['implemented' => 'ok', 'partial' => 'part', 'not_started' => 'muted'],
         'prio'   => ['high' => 'crit', 'medium' => 'part', 'low' => 'muted'],
+        'risk'     => ['open' => 'part', 'treating' => 'low', 'accepted' => 'ok', 'closed' => 'muted'],
+        'asset'    => ['active' => 'ok', 'retired' => 'muted'],
+        'class'    => ['public' => 'muted', 'internal' => 'low', 'confidential' => 'part', 'restricted' => 'crit'],
+        'crit3'    => ['1' => 'muted', '2' => 'part', '3' => 'crit'],
+        'crit'     => ['low' => 'muted', 'medium' => 'low', 'high' => 'part', 'critical' => 'crit'],
+        'sev'      => ['low' => 'muted', 'medium' => 'low', 'high' => 'part', 'critical' => 'crit'],
+        'supplier' => ['candidate' => 'part', 'active' => 'ok', 'suspended' => 'crit', 'terminated' => 'muted'],
+        'assess'   => ['approved' => 'ok', 'conditional' => 'part', 'rejected' => 'crit'],
+        'incident' => ['new' => 'crit', 'triage' => 'part', 'contained' => 'low', 'resolved' => 'ok', 'closed' => 'muted'],
     ];
     $labels = match ($kind) {
         'action'  => Beyan\Actions::STATUSES,
@@ -225,6 +234,15 @@ function status_badge(string $kind, ?string $status): string
         'review'  => ['draft' => 'Taslak', 'closed' => 'Kapatıldı'],
         'impl'    => IMPL_STATUSES,
         'prio'    => Beyan\Actions::PRIORITIES,
+        'risk'    => Beyan\Risks::STATUSES,
+        'asset'   => Beyan\Assets::STATUSES,
+        'class'   => Beyan\Assets::CLASSES,
+        'crit3'   => ['1' => 'Düşük kritik', '2' => 'Orta kritik', '3' => 'Yüksek kritik'],
+        'crit'    => Beyan\Suppliers::CRITICALITY,
+        'sev'     => Beyan\Incidents::SEVERITIES,
+        'supplier'=> Beyan\Suppliers::STATUSES,
+        'assess'  => Beyan\Suppliers::RESULTS,
+        'incident'=> Beyan\Incidents::STATUSES,
         default   => [],
     };
     if ($status === null || $status === '') {
@@ -232,6 +250,16 @@ function status_badge(string $kind, ?string $status): string
     }
     $tone = $map[$kind][$status] ?? 'muted';
     return '<span class="badge t-' . $tone . '">' . e($labels[$status] ?? $status) . '</span>';
+}
+
+/** Risk puanı rozeti: düzeye göre renk, iştah üstü ise vurgulu. */
+function risk_score(?int $score, bool $over = false): string
+{
+    if ($score === null) {
+        return '<span class="muted">—</span>';
+    }
+    $lvl = Beyan\Risks::level($score);
+    return '<span class="rscore r-' . $lvl . ($over ? ' r-over' : '') . '" title="' . e(Beyan\Risks::LEVELS[$lvl]) . ($over ? ' · iştah üstü' : '') . '">' . $score . '</span>';
 }
 
 /** Hazırlık skoru göstergesi (SVG halka; CSP satır içi stile izin vermediği için öznitelikler). */
@@ -293,6 +321,15 @@ function icon(string $name, string $cls = ''): string
         'ban'      => '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
         'clock'    => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'lock'     => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        'grid'     => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        'box'      => '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+        'bolt'     => '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+        'truck'    => '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+        'grad'     => '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5M22 9v6"/>',
+        'scale'    => '<path d="M12 3v18M5 21h14M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+        'package'  => '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/>',
+        'mail'     => '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/>',
+        'tree'     => '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/>',
     ];
     return '<svg class="i' . ($cls !== '' ? ' ' . e($cls) : '') . '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
         . ($p[$name] ?? $p['file']) . '</svg>';
@@ -305,4 +342,62 @@ function initials(string $name): string
     $first = $parts[0] ?? '';
     $last = count($parts) > 1 ? $parts[count($parts) - 1] : '';
     return mb_strtoupper(mb_substr($first, 0, 1) . mb_substr($last, 0, 1));
+}
+
+/** Boş ya da yalnız boşluksa null, değilse kırpılmış metin. */
+function str_or_null(mixed $v, int $max = 0): ?string
+{
+    $v = trim((string) ($v ?? ''));
+    if ($v === '') {
+        return null;
+    }
+    return $max > 0 ? mb_substr($v, 0, $max) : $v;
+}
+
+/** YYYY-AA-GG biçiminde geçerli tarih mi? */
+function is_date(?string $d): bool
+{
+    if ($d === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m)) {
+        return false;
+    }
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+}
+
+/** Formdan gelen tarih/saat (YYYY-AA-GGTSS:DD) → MariaDB DATETIME ya da null. */
+function datetime_or_null(?string $v): ?string
+{
+    $v = trim((string) $v);
+    if ($v === '') {
+        return null;
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/', $v) || strtotime($v) === false) {
+        throw new \DomainException("Geçersiz tarih/saat: $v");
+    }
+    return date('Y-m-d H:i:s', strtotime(str_replace('T', ' ', $v)));
+}
+
+/** Form tarih-saat alanı için değer. */
+function dt_input(?string $v): string
+{
+    return $v ? date('Y-m-d\TH:i', strtotime($v)) : '';
+}
+
+/** Seçili kimlikleri (checkbox dizisi) tam sayı listesine çevirir. */
+function id_list(mixed $v): array
+{
+    return array_values(array_unique(array_filter(array_map('intval', is_array($v) ? $v : []), static fn ($i) => $i > 0)));
+}
+
+/** Çoklu seçim kutuları için kontrol listesi (ızgara). */
+function control_checks(string $name, array $selectedIds): string
+{
+    static $rows = null;
+    $rows ??= Beyan\Db::all('SELECT id, code, title FROM controls ORDER BY sort_key');
+    $sel = array_flip(array_map('intval', $selectedIds));
+    $html = '<div class="checks">';
+    foreach ($rows as $c) {
+        $html .= '<label><input type="checkbox" name="' . e($name) . '[]" value="' . (int) $c['id'] . '"'
+            . (isset($sel[(int) $c['id']]) ? ' checked' : '') . '> <span><b>' . e($c['code']) . '</b> ' . e($c['title']) . '</span></label>';
+    }
+    return $html . '</div>';
 }

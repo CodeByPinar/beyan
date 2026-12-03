@@ -54,7 +54,9 @@ $tabs = ['active' => 'Aktif', 'open' => 'Açık', 'in_progress' => 'Devam ediyor
           <?php if ($a['control_code']): ?><a href="/controls/<?= e($a['control_code']) ?>">A.<?= e($a['control_code']) ?></a><?php endif; ?>
           <?php if ($a['clause_code']): ?><a href="/clauses/<?= e($a['clause_code']) ?>">M.<?= e($a['clause_code']) ?></a><?php endif; ?>
           <?php if ($a['finding_code']): ?><a href="/findings/<?= e($a['finding_code']) ?>"><?= e($a['finding_code']) ?></a><?php endif; ?>
-          <?php if ($a['risk_code']): ?><span class="code"><?= e($a['risk_code']) ?></span><?php endif; ?>
+          <?php if ($a['risk_code']): ?><?= str_starts_with($a['risk_code'], 'RSK-') ? '<a href="/risks/' . e($a['risk_code']) . '">' . e($a['risk_code']) . '</a>' : '<span class="code">' . e($a['risk_code']) . '</span>' ?><?php endif; ?>
+          <?php if ($a['incident_code']): ?><a href="/incidents/<?= e($a['incident_code']) ?>"><?= e($a['incident_code']) ?></a><?php endif; ?>
+          <?php if ($a['supplier_code']): ?><a href="/suppliers/<?= e($a['supplier_code']) ?>"><?= e($a['supplier_code']) ?></a><?php endif; ?>
         </td>
         <td><?= status_badge('prio', $a['priority']) ?></td>
         <td class="nowrap"><?= e($a['owner_name']) ?></td>

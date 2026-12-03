@@ -58,17 +58,33 @@ final class Auth
         }
 
         $user = Db::one('SELECT * FROM users WHERE email = ? AND is_active = 1', [$email]);
-        // Kullanıcı yoksa da hash doğrulaması yap: yanıt süresi e-postanın
-        // var olup olmadığını ele vermesin.
-        $hash = $user['password_hash'] ?? password_hash(random_bytes(16), PASSWORD_DEFAULT);
-        $ok = password_verify($password, $hash) && $user !== null;
+        $viaLdap = false;
+        if ($user !== null && $user['auth_source'] === 'local') {
+            // Yerel hesap (cam kırma yöneticisi dahil): dizin kapalı/erişilemez olsa da çalışır.
+            $ok = password_verify($password, $user['password_hash']);
+        } elseif (Ldap::enabled()) {
+            // Dizin hesabı ya da henüz tanınmayan kullanıcı: kullanıcı adı ya da e-posta ile dizine sor.
+            try {
+                $user = Ldap::login($email, $password);
+            } catch (\RuntimeException $e) {
+                error_log('[beyan-ldap] ' . $e->getMessage());
+                $user = null;
+            }
+            $ok = $user !== null && (int) $user['is_active'] === 1;
+            $viaLdap = true;
+        } else {
+            // Kullanıcı yoksa da hash doğrulaması yap: yanıt süresi e-postanın
+            // var olup olmadığını ele vermesin.
+            password_verify($password, password_hash(random_bytes(16), PASSWORD_DEFAULT));
+            $ok = false;
+        }
 
         Db::exec('INSERT INTO login_attempts (email, ip, success) VALUES (?, ?, ?)', [$email, $ip, (int) $ok]);
         if (!$ok) {
             return 'fail';
         }
 
-        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+        if (!$viaLdap && password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             Db::exec('UPDATE users SET password_hash = ? WHERE id = ?',
                 [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
         }
@@ -146,7 +162,7 @@ final class Auth
     public static function user(): ?array
     {
         if (self::$user === null && isset($_SESSION['uid'])) {
-            self::$user = Db::one('SELECT id, email, name, role, totp_enabled FROM users WHERE id = ? AND is_active = 1',
+            self::$user = Db::one('SELECT id, email, name, role, totp_enabled, auth_source FROM users WHERE id = ? AND is_active = 1',
                 [$_SESSION['uid']]);
             if (self::$user === null) {
                 unset($_SESSION['uid']);

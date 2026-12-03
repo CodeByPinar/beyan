@@ -354,6 +354,183 @@ Beyan\Actions::create(['title' => "$rc: WMS tek oturum açma projesinin başlat�
     'review_id' => (string) $r['id'], 'control_id' => (string) $cid['5.17'], 'owner_user_id' => (string) $uid('editor'),
     'due_date' => $day(75)], $uid('admin'));
 
+// ------------------------------------------------------------ v0.3 kayıtları
+$admin = $asUser('admin');
+Db::exec("REPLACE INTO settings (k, v) VALUES ('risk_appetite', '9'), ('training_target', '90')");
+
+// Tedarikçiler: aday → değerlendirme → etkin
+$yes = array_fill_keys(array_keys(Beyan\Suppliers::QUESTIONS), 'yes');
+$sup = [];
+foreach ([
+    ['NovaBulut Bilişim A.Ş.', 'WMS ve ERP barındırma (IaaS)', 'cloud', 'critical', 'personal', 'editor', 'TR', 'ISO 27001, ISO 27017',
+        ['cl_nda', 'cl_security', 'cl_audit_right', 'cl_incident_notice', 'cl_subprocessor', 'cl_data_return', 'cl_dpa', 'cl_sla', 'cl_bcp'],
+        ['policy' => 'yes', 'assurance' => 'yes', 'access' => 'yes', 'crypto' => 'yes', 'continuity' => 'partial', 'vuln' => 'yes',
+         'incident' => 'yes', 'subproc' => 'partial', 'people' => 'yes', 'location' => 'yes', 'exit' => 'yes', 'physical' => 'yes'],
+        'approved', -60, true],
+    ['Filo Telematik Ltd.', 'Araç takip ve sürücü davranış platformu', 'software', 'high', 'personal', 'editor2', 'TR', 'ISO 27001',
+        ['cl_nda', 'cl_security', 'cl_incident_notice', 'cl_subprocessor', 'cl_data_return', 'cl_dpa'],
+        ['policy' => 'yes', 'assurance' => 'yes', 'access' => 'partial', 'crypto' => 'yes', 'continuity' => 'partial', 'vuln' => 'partial',
+         'incident' => 'yes', 'subproc' => 'no', 'people' => 'yes', 'location' => 'yes', 'exit' => 'partial', 'physical' => 'yes'],
+        'conditional', -400, true],
+    ['Kalkan Güvenlik Hizmetleri', 'Depo fiziksel güvenlik ve kamera izleme', 'facility', 'medium', 'internal', 'admin', 'TR', null,
+        ['cl_nda', 'cl_data_return'], $yes, 'approved', -90, true],
+    ['Atlas Yazılım Danışmanlık', 'WMS entegrasyon geliştirme (aday)', 'consulting', 'medium', 'confidential', 'editor', 'TR', null,
+        ['cl_nda'], null, null, 0, false],
+] as [$name, $service, $cat, $crit, $access, $owner, $country, $certs, $clauses, $answers, $result, $ago, $activate]) {
+    $in = ['name' => $name, 'service' => $service, 'category' => $cat, 'criticality' => $crit, 'data_access' => $access,
+        'owner_user_id' => (string) $uid($owner), 'country' => $country, 'certifications' => $certs,
+        'contact_name' => 'Hesap yöneticisi', 'contract_start' => $day(-700), 'review_months' => '12'];
+    foreach ($clauses as $c) {
+        $in[$c] = '1';
+    }
+    $code = Beyan\Suppliers::create($in, $admin);
+    $sup[$name] = $code;
+    if ($answers !== null) {
+        Beyan\Suppliers::assess(Beyan\Suppliers::get($code), ['q' => $answers, 'result' => $result, 'assessed_on' => $day($ago),
+            'conditions' => $result === 'conditional' ? 'Alt yüklenici listesi 30 gün içinde paylaşılacak; MFA tüm yönetici hesaplarında zorunlu olacak.' : null,
+            'notes' => 'Yıllık tedarikçi güvenlik değerlendirmesi.'], $admin);
+    }
+    if ($activate) {
+        Beyan\Suppliers::setStatus(Beyan\Suppliers::get($code), 'active', $admin);
+    }
+}
+$supId = static fn (string $n): int => (int) Beyan\Suppliers::get($sup[$n])['id'];
+
+// Varlık envanteri
+$assets = [];
+foreach ([
+    ['WMS depo yönetim sistemi', 'software', 'editor', 'confidential', 3, 3, 3, '1', 'NovaBulut Bilişim A.Ş.', 'NovaBulut İstanbul VM'],
+    ['Sürücü ve alıcı kişisel verileri', 'information', 'admin', 'restricted', 3, 2, 2, '1', null, 'WMS + araç takip'],
+    ['Araç takip platformu', 'service', 'editor2', 'confidential', 2, 2, 3, '1', 'Filo Telematik Ltd.', 'SaaS'],
+    ['Yedekleme depolama (immutable)', 'hardware', 'editor', 'confidential', 3, 3, 2, '0', null, 'Gebze sistem odası'],
+    ['Kurumsal e-posta', 'service', 'editor', 'internal', 2, 2, 3, '1', null, 'SaaS'],
+    ['Gebze deposu', 'site', 'admin', 'internal', 1, 2, 3, '0', 'Kalkan Güvenlik Hizmetleri', 'Gebze OSB'],
+    ['Müşteri sözleşmeleri arşivi', 'information', 'approver', 'confidential', 3, 2, 1, '0', null, 'Genel müdürlük arşivi'],
+    ['Ofis dizüstü bilgisayarları', 'hardware', 'editor', 'internal', 2, 1, 2, '1', null, 'Personel'],
+] as [$name, $type, $owner, $class, $c, $i, $a, $pd, $supName, $loc]) {
+    $assets[$name] = Beyan\Assets::create(['name' => $name, 'asset_type' => $type, 'owner_user_id' => (string) $uid($owner),
+        'classification' => $class, 'conf' => (string) $c, 'integ' => (string) $i, 'avail' => (string) $a, 'personal_data' => $pd,
+        'location' => $loc, 'custodian' => 'BT Operasyon', 'supplier_id' => $supName ? (string) $supId($supName) : ''], $admin);
+}
+$assetId = static fn (string $n): int => (int) Beyan\Assets::get($assets[$n])['id'];
+
+// Risk kaydı: farklı durumlarda
+$riskCodes = [];
+foreach ([
+    // başlık, tehdit, zafiyet, sonuç, sahip, O, E, varlıklar, karar
+    ['Fidye yazılımı ile WMS verisinin şifrelenmesi', 'Fidye yazılımı', 'Yamalanmamış uç noktalar, düz ağ', 'availability', 'approver', 4, 5,
+        ['WMS depo yönetim sistemi', 'Yedekleme depolama (immutable)'],
+        ['reduce', 2, 4, 'EDR kapsamının tamamlanması, ağ bölümlendirme ve immutable yedeklerin aylık geri dönüş testi.', 45, ['8.7', '8.13', '8.20']], null],
+    ['Araç takip verisinin yetkisiz kişilerce görülmesi', 'Yetkisiz erişim', 'Paylaşılan hesaplar, MFA eksik', 'confidentiality', 'editor2', 3, 4,
+        ['Araç takip platformu', 'Sürücü ve alıcı kişisel verileri'],
+        ['reduce', 2, 3, 'Tüm kullanıcılara MFA, paylaşılan hesapların kaldırılması, üç aylık erişim gözden geçirmesi.', -10, ['5.15', '5.17', '8.5']], null],
+    ['Tedarikçi kaynaklı kişisel veri ihlali', 'Tedarikçi ihlali', 'Alt yüklenici görünürlüğü yok', 'compliance', 'admin', 3, 4,
+        ['Sürücü ve alıcı kişisel verileri'],
+        ['transfer', 2, 4, 'Siber sigorta kapsamının genişletilmesi ve tedarikçi sözleşmelerinde tazmin maddesi.', 60, []], 'accept'],
+    ['Dizüstü bilgisayar kaybıyla müşteri listesinin sızması', 'Cihaz kaybı/hırsızlık', 'Şifrelenmemiş disk (eski cihazlar)', 'confidentiality', 'editor', 2, 3,
+        ['Ofis dizüstü bilgisayarları'], ['accept', 0, 0, null, 0, []], 'accept'],
+    ['Depoda yetkisiz fiziksel erişim', 'Hırsızlık / sabotaj', 'Kör noktalar, ziyaretçi kaydı elle tutuluyor', 'integrity', 'admin', 3, 3,
+        ['Gebze deposu'], null, null],
+    ['E-posta ile oltalama sonucu hesap ele geçirme', 'Oltalama', 'Farkındalık eğitimi eksik personel', 'confidentiality', 'editor', 4, 4,
+        ['Kurumsal e-posta'], null, null],
+] as [$title, $threat, $vuln, $cons, $owner, $l, $i, $assetNames, $decision, $then]) {
+    $code = Beyan\Risks::create(['title' => $title, 'threat' => $threat, 'vulnerability' => $vuln, 'consequence' => $cons,
+        'owner_user_id' => (string) $uid($owner), 'likelihood' => (string) $l, 'impact' => (string) $i, 'review_months' => '12',
+        'description' => "$threat; $vuln.", 'asset_ids' => array_map($assetId, $assetNames)], $admin);
+    $riskCodes[] = $code;
+    if ($decision !== null) {
+        [$t, $rl, $ri, $plan, $target, $ctrls] = $decision;
+        $r = Beyan\Risks::get($code);
+        if ($ctrls) {
+            Beyan\Risks::setControls($r, array_map(static fn ($c) => (int) $cid[$c], $ctrls));
+        }
+        Beyan\Risks::decide($r, ['treatment' => $t, 'res_likelihood' => (string) $rl, 'res_impact' => (string) $ri,
+            'treatment_plan' => $plan, 'target_date' => $plan ? $day($target) : ''], $admin);
+    }
+    if ($then === 'accept') {
+        $ownerId = $asUser($owner);
+        Beyan\Risks::accept(Beyan\Risks::get($code), 'Kalan risk, yönetim kurulunun belirlediği iştah dahilinde; yıllık gözden geçirilecek.', $ownerId);
+        $asUser('admin');
+    }
+}
+
+// Olaylar: biri süreli KVKK bildirimi bekliyor
+$inc1 = Beyan\Incidents::create(['title' => 'Sürücü uygulamasında yanlış yapılandırılmış paylaşım bağlantısı',
+    'description' => 'Bir sürücüye ait teslimat listesi, herkese açık paylaşım bağlantısıyla dışarıdan erişilebilir durumda bulundu.',
+    'category' => 'misconfiguration', 'severity' => 'high', 'occurred_at' => date('Y-m-d H:i', strtotime('-40 hours')),
+    'detected_at' => date('Y-m-d H:i', strtotime('-30 hours')), 'handler_user_id' => (string) $uid('editor2'),
+    'personal_data_breach' => '1', 'affected_records' => '312', 'supplier_id' => (string) $supId('Filo Telematik Ltd.'),
+    'asset_ids' => [$assetId('Araç takip platformu'), $assetId('Sürücü ve alıcı kişisel verileri')],
+    'control_ids' => [(int) $cid['5.15'], (int) $cid['8.3']]], $admin);
+$i = Beyan\Incidents::get($inc1);
+Beyan\Incidents::transition($i, 'triage', $admin, ['note' => 'Bağlantı devre dışı bırakıldı; erişim günlükleri tedarikçiden istendi.']);
+Beyan\Incidents::transition(Beyan\Incidents::get($inc1), 'contained', $admin);
+
+$inc2 = Beyan\Incidents::create(['title' => 'Muhasebe personeline hedefli oltalama e-postası',
+    'description' => 'Sahte fatura ekli e-posta; bir kullanıcı bağlantıya tıkladı, parola girmedi.',
+    'category' => 'phishing', 'severity' => 'medium', 'occurred_at' => $day(-12) . ' 09:40', 'detected_at' => $day(-12) . ' 10:05',
+    'handler_user_id' => (string) $uid('editor'), 'asset_ids' => [$assetId('Kurumsal e-posta')], 'control_ids' => [(int) $cid['6.3'], (int) $cid['8.23']]], $admin);
+Beyan\Incidents::transition(Beyan\Incidents::get($inc2), 'triage', $admin);
+Beyan\Incidents::transition(Beyan\Incidents::get($inc2), 'resolved', $admin, ['root_cause' => 'E-posta filtresi yeni alan adını tanımadı.',
+    'lessons_learned' => 'Muhasebe ekibine hedefli oltalama tatbikatı planlandı.', 'note' => 'Uç nokta taraması temiz.']);
+
+Beyan\Incidents::create(['title' => 'Depo kamerasında 3 saatlik kayıt kesintisi', 'category' => 'physical', 'severity' => 'low',
+    'detected_at' => date('Y-m-d H:i', strtotime('-3 hours')), 'description' => 'Kayıt cihazı güncelleme sonrası yeniden başlamadı.',
+    'supplier_id' => (string) $supId('Kalkan Güvenlik Hizmetleri'), 'asset_ids' => [$assetId('Gebze deposu')]], $asUser('editor2'));
+$asUser('admin');
+
+// Personel, eğitimler ve politika onayları
+$people = [];
+foreach ([
+    ['P-1001', 'Deniz Yılmaz', 'admin@ornek-lojistik.test', 'Yönetim', 'Genel Müdür Yrd.'],
+    ['P-1002', 'Ayşe Kaya', 'ayse@ornek-lojistik.test', 'Bilgi Teknolojileri', 'BT Müdürü'],
+    ['P-1003', 'Mehmet Demir', 'mehmet@ornek-lojistik.test', 'Yönetim', 'BGYS Yöneticisi'],
+    ['P-1004', 'Zeynep Arslan', 'zeynep@ornek-lojistik.test', 'Operasyon', 'Operasyon Şefi'],
+    ['P-1005', 'Can Öztürk', 'denetci@ornek-lojistik.test', 'İç Denetim', 'İç Denetçi'],
+    ['P-1006', 'Elif Şahin', null, 'Muhasebe', 'Muhasebe Uzmanı'],
+    ['P-1007', 'Burak Koç', null, 'Muhasebe', 'Muhasebe Uzmanı'],
+    ['P-1008', 'Selin Aydın', null, 'Operasyon', 'Depo Sorumlusu'],
+    ['P-1009', 'Emre Çelik', null, 'Operasyon', 'Sevkiyat Planlama'],
+    ['P-1010', 'Gizem Yıldız', null, 'İnsan Kaynakları', 'İK Uzmanı'],
+    ['P-1011', 'Okan Polat', null, 'Bilgi Teknolojileri', 'Sistem Yöneticisi'],
+    ['P-1012', 'Melis Erdem', null, 'Bilgi Teknolojileri', 'Yazılım Geliştirici'],
+] as [$sicil, $name, $email, $dept, $job]) {
+    Beyan\Training::savePerson(null, ['sicil' => $sicil, 'name' => $name, 'email' => $email, 'department' => $dept,
+        'job_title' => $job, 'start_date' => $day(-900)]);
+    $people[$sicil] = (int) Db::value('SELECT id FROM personnel WHERE sicil = ?', [$sicil]);
+}
+$pid = static fn (array $s): array => array_map(static fn ($x) => $people[$x], $s);
+
+$tr = [];
+foreach ([
+    ['aw', 'Yıllık bilgi güvenliği farkındalığı', 'awareness', 'all', null, '12', '70'],
+    ['kv', 'KVKK ve kişisel veri işleme', 'kvkk', 'all', null, '24', ''],
+    ['ph', 'Oltalama farkındalığı ve tatbikat', 'phishing', 'department', 'Muhasebe', '12', ''],
+    ['sd', 'Güvenli yazılım geliştirme (OWASP)', 'secure_dev', 'department', 'Bilgi Teknolojileri', '24', ''],
+] as [$k, $title, $topic, $aud, $audVal, $valid, $pass]) {
+    $tr[$k] = Beyan\Training::saveTraining(null, ['title' => $title, 'topic' => $topic, 'audience' => $aud, 'audience_value' => $audVal,
+        'validity_months' => $valid, 'pass_score' => $pass, 'mandatory' => '1', 'owner_user_id' => (string) $uid('approver'),
+        'description' => "$title — zorunlu eğitim."], $admin);
+}
+$t = static fn (string $k) => Beyan\Training::training($tr[$k]);
+$aw = $pid(['P-1001', 'P-1002', 'P-1003', 'P-1004', 'P-1005', 'P-1006', 'P-1008', 'P-1010', 'P-1011']);
+Beyan\Training::record($t('aw'), $aw, $day(-120), 'online', array_combine($aw, ['92', '88', '95', '81', '90', '64', '77', '85', '90']), null, $admin);
+Beyan\Training::record($t('aw'), $pid(['P-1009']), $day(-350), 'classroom', [$people['P-1009'] => '80'], null, $admin);
+Beyan\Training::record($t('kv'), $pid(['P-1001', 'P-1002', 'P-1003', 'P-1004', 'P-1008', 'P-1009', 'P-1010']), $day(-200), 'classroom', [], null, $admin);
+Beyan\Training::record($t('ph'), $pid(['P-1006']), $day(-30), 'online', [], null, $admin);
+Beyan\Training::record($t('sd'), $pid(['P-1011', 'P-1012']), $day(-500), 'classroom', [], null, $admin);
+
+Db::exec("UPDATE documents SET requires_ack = 1 WHERE code IN ('POL-001', 'PRS-003') AND status = 'active'");
+if ($pol = Db::one("SELECT id, code, version FROM documents WHERE code = 'POL-001' AND status = 'active'")) {
+    Beyan\Training::ackRecord($pol, $pid(['P-1001', 'P-1002', 'P-1003', 'P-1004', 'P-1006', 'P-1007', 'P-1008', 'P-1010', 'P-1011']), $admin);
+}
+
+// Bildirim tercihleri: denetçi haftalık özeti almasın
+Beyan\Notify::savePrefs($uid('viewer'), ['immediate' => '1', 'daily' => '0', 'digest' => 'off']);
+
+echo "Kayıtlar: " . count($assets) . " varlık, " . count($riskCodes) . " risk, " . count($sup) . " tedarikçi, 3 olay, "
+    . count($people) . " personel, " . count($tr) . " eğitim.\n";
+
 Auth::actAs(null);
 echo "BGYS modülleri: " . count($clauseNotes) . " madde, " . count($docs) . " doküman, " . count($plans) . " test planı, $auditCode, $rc.\n\n";
 echo "Demo kullanıcıları (parola: " . DEMO_PASSWORD . "):\n";

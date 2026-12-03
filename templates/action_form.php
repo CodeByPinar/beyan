@@ -22,10 +22,12 @@ $isNew = $a === null;
       <div class="row">
         <label>Ek A kontrolü <select name="control_id"><?= control_options(id_or_null($v('control_id'))) ?></select></label>
         <label>Madde <select name="clause_id"><?= clause_options(id_or_null($v('clause_id'))) ?></select></label>
-        <label>Risk kodu <input name="risk_code" value="<?= e($v('risk_code')) ?>" placeholder="RISK-2026-0001" pattern="[Rr][Ii][Ss][Kk]-\d{4}-\d{4,}"></label>
+        <label>Risk kodu <input name="risk_code" value="<?= e($v('risk_code')) ?>" placeholder="RSK-2026-0001" pattern="[Rr]([Ii][Ss]|[Ss])[Kk]-\d{4}-\d{4,}"></label>
       </div>
       <?php if ($v('finding_id')): ?><input type="hidden" name="finding_id" value="<?= (int) $v('finding_id') ?>"><?php endif; ?>
       <?php if ($v('review_id')): ?><input type="hidden" name="review_id" value="<?= (int) $v('review_id') ?>"><?php endif; ?>
+      <?php if ($v('incident_id')): ?><input type="hidden" name="incident_id" value="<?= (int) $v('incident_id') ?>"><?php endif; ?>
+      <?php if ($v('supplier_id')): ?><input type="hidden" name="supplier_id" value="<?= (int) $v('supplier_id') ?>"><?php endif; ?>
     <?php endif; ?>
     <label>Açıklama <textarea name="description" rows="4"><?= e($v('description')) ?></textarea></label>
     <label>Kök neden <small class="muted">(düzeltici faaliyette beklenir: neden oldu, tekrarı nasıl önlenir?)</small>

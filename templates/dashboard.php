@@ -31,6 +31,39 @@
   </section>
 </div>
 
+<div class="grid-2 wide-left">
+  <section class="card">
+    <div class="section-head">
+      <h2>Risk ısı haritası <small class="muted">kalan risk</small></h2>
+      <a class="small" href="/risks">Risk kaydı →</a>
+    </div>
+    <?php if ((int) ($rstats['total'] ?? 0) === 0): ?>
+      <p class="muted">Henüz risk değerlendirmesi yok. <a href="/risks/new">İlk riski kaydedin</a> — 6.1.2 bunu zorunlu kılar.</p>
+    <?php else: ?>
+      <?php $hasResidual = array_sum(array_map('array_sum', $heat)) > 0; ?>
+      <?= \Beyan\View::partial('_heatmap', ['heat' => $hasResidual ? $heat : $heatIn, 'view' => $hasResidual ? 'residual' : 'inherent', 'appetite' => $appetite]) ?>
+      <p class="small">
+        <?= (int) $rstats['total'] ?> aktif risk ·
+        <a href="/risks?status=open" class="<?= (int) $rstats['open_n'] ? 'penalty' : '' ?>"><?= (int) $rstats['open_n'] ?> karar bekliyor</a> ·
+        <a href="/risks?status=active&amp;over=1" class="<?= (int) $rstats['over_n'] ? 'penalty' : '' ?>"><?= (int) $rstats['over_n'] ?> iştah üstü</a> ·
+        <?= (int) $rstats['accepted_n'] ?> kabul edildi
+      </p>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>Operasyon</h2>
+    <ul class="plain">
+      <li class="link-row"><a href="/incidents">Açık olay</a><b class="<?= (int) ($istats['severe_n'] ?? 0) ? 'penalty' : '' ?>"><?= (int) ($istats['open_n'] ?? 0) ?><?= (int) ($istats['severe_n'] ?? 0) ? ' · ' . (int) $istats['severe_n'] . ' yüksek' : '' ?></b></li>
+      <li class="link-row"><a href="/incidents?status=all&amp;pdb=1">KVKK bildirimi bekleyen</a><b class="<?= (int) ($istats['kvkk_pending_n'] ?? 0) ? 'penalty' : '' ?>"><?= (int) ($istats['kvkk_pending_n'] ?? 0) ?></b></li>
+      <li class="link-row"><a href="/suppliers?status=current&amp;due=1">Değerlendirmesi gecikmiş tedarikçi</a><b class="<?= (int) ($sstats['due_n'] ?? 0) ? 'penalty' : '' ?>"><?= (int) ($sstats['due_n'] ?? 0) ?></b></li>
+      <li class="link-row"><a href="/suppliers?status=candidate">Aday tedarikçi</a><b><?= (int) ($sstats['candidate_n'] ?? 0) ?></b></li>
+      <li class="link-row"><a href="/training">Eğitim uyumu</a><b class="<?= $tpct < $ttarget ? 'penalty' : '' ?>">%<?= (int) $tpct ?> <small class="muted">hedef %<?= (int) $ttarget ?></small></b></li>
+      <li class="link-row"><a href="/acks">Politika onayı</a><b>%<?= (int) $ackpct ?></b></li>
+    </ul>
+    <p class="small"><a href="/incidents/new">Olay bildir →</a> · <a href="/compliance">Mevzuat eşleme →</a></p>
+  </section>
+</div>
+
 <?php if (!$version): ?>
   <section class="card empty">
     <h2>Henüz bir SoA yok</h2>

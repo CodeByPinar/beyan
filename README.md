@@ -1,6 +1,6 @@
 # Beyan
 
-**ISO/IEC 27001:2022 BGYS uyum platformu.** Merkezinde Uygulanabilirlik Bildirgesi (SoA) var: 93 Ek A kontrolü için karar, gerekçe, uygulama durumu, sorumlu ve kanıt; sürümlü, onaylı ve **onaydan sonra değiştirilemeyen**. Etrafında belgelendirme denetiminin sorduğu her şey: 4–10. maddeler, kontrol etkinlik testleri, iç denetim ve bulgular, düzeltici faaliyetler, doküman kaydı, yönetimin gözden geçirmesi ve **denetime hazırlık skoru**.
+**ISO/IEC 27001:2022 BGYS uyum platformu.** Merkezinde Uygulanabilirlik Bildirgesi (SoA) var: 93 Ek A kontrolü için karar, gerekçe, uygulama durumu, sorumlu ve kanıt; sürümlü, onaylı ve **onaydan sonra değiştirilemeyen**. Etrafında belgelendirme denetiminin sorduğu her şey: 4–10. maddeler, **risk değerlendirmesi ve işleme**, **varlık envanteri**, **tedarikçi güvenliği**, **olay kaydı (KVKK 72 saat sayacıyla)**, **eğitim ve politika onayları**, kontrol etkinlik testleri, iç denetim ve bulgular, düzeltici faaliyetler, doküman kaydı, yönetimin gözden geçirmesi, **BİG Rehberi / KVKK / NIST CSF 2.0 eşlemesi**, **denetçi paketi (ZIP)** ve **denetime hazırlık skoru**. E-posta bildirimleri ve LDAP/Active Directory girişi yerleşiktir.
 
 PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN kullanmıyor. Ubuntu Server 24.04 LTS üzerinde tek komutla kurulur.
 
@@ -14,7 +14,8 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 |---|---|
 | Doküman editörü | Politikaların kaydını, sürümünü, onayını ve gözden geçirmesini tutar; içeriği yazmaz |
 | Belgelendirme kuruluşu | İç denetimi ve bulguları kayda alır, denetçiye hazır dosya sunar; dış denetçinin yerine geçmez |
-| Risk yönetim aracı | Risk [RiskOps](https://github.com/CodeByPinar/riskops)'ta yaşar; burada yalnızca o riske bağlantı tutulur |
+| Kurumsal risk yönetim platformu | 27001'in istediği bilgi güvenliği risk kaydını (6.1.2–6.1.3, 8.2–8.3) tutar; kurumsal risk için [RiskOps](https://github.com/CodeByPinar/riskops) bağlanabilir |
+| Hukuk danışmanı | KVKK, BİG Rehberi ve NIST eşlemeleri başlangıç noktasıdır; kurumun hukuk/uyum birimince gözden geçirilmelidir |
 | ISO standardının kopyası | Standart metni telifli; depoda yalnızca kontrol numaraları ve kısa başlıklar var ([aşağıda](#telif)) |
 
 ---
@@ -30,7 +31,14 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 | **Aksiyonlar** | 10.1–10.2 | Düzeltici faaliyet: kök neden, termin, **etkinlik doğrulaması** (tamamlayandan farklı kişi); denetim, test, YGG ve risk kaynaklı |
 | **Dokümanlar** | 7.5 | Politika/prosedür kaydı: sürüm, sınıf, sahibi, onay (sahibi onaylayamaz), periyodik gözden geçirme |
 | **Yönetimin gözden geçirmesi** | 9.3 | 9.3.2 a–g girdileri (a ve d sistemden önceden doldurulur), kararlar, tutanak; kapandıktan sonra değiştirilemez |
-| **Raporlar** | — | Hazırlık skoru, yönetici özeti, boşluk analizi, SoA CSV dışa/içe aktarma, aksiyon CSV |
+| **Risk değerlendirmesi ve işleme** | 6.1.2, 6.1.3, 8.2, 8.3 | 5×5 olasılık × etki, doğal ve kalan risk ısı haritası, risk iştahı; azalt/aktar/kaçın/kabul et kararı; azaltma Ek A kontrolü olmadan verilemez; kalan riski **yalnızca risk sahibi** kabul eder, iştahı aşanı yalnızca yönetici/onaylayıcı rolündeki sahip; değiştirilemez risk geçmişi |
+| **Varlık envanteri** | 5.9–5.13, 7.14 | Bilgi, yazılım, donanım, hizmet, tesis; sınıflandırma, GBE değerleri ve otomatik kritiklik, kişisel/özel nitelikli veri işareti; silinmez, imha kaydıyla emekliye ayrılır |
+| **Tedarikçi güvenliği** | 5.19–5.22 | 12 soruluk ağırlıklı değerlendirme (0–100), onay/koşullu/ret; profile göre zorunlu sözleşme maddeleri; değerlendirmesiz ya da DPA'sız (kişisel veri) tedarikçi **etkinleştirilemez**; ret çalışan tedarikçiyi askıya alır |
+| **Olay kaydı** | 5.24–5.28, KVKK m.12/5 | Yeni → ön değerlendirme → kontrol altında → çözüldü → kapandı; kişisel veri ihlalinde **72 saatlik Kurul bildirim sayacı**; değiştirilemez zaman çizelgesi; kök neden ve ders olmadan kapanmaz; olaydan aksiyon |
+| **Eğitim ve farkındalık** | 6.3, 7.2, 7.3 | Personel kaydı (CSV içe aktarma), zorunlu eğitimler, geçerlilik süresi ve geçme puanı, departman × eğitim matrisi; politikaların "okudum, anladım" onayı (her yeni sürümde yenilenir) |
+| **Mevzuat eşleme** | — | BİG Rehberi, KVKK teknik/idari tedbirler, NIST CSF 2.0 gereksinimleri Ek A'ya eşli; kapsama SoA'dan hesaplanır; SoA'da hariç tutulan kontrole dayanan gereksinim **çelişki** olarak işaretlenir; CSV ile yeni çerçeve |
+| **Raporlar** | — | Hazırlık skoru, yönetici özeti, boşluk analizi, SoA CSV dışa/içe aktarma, aksiyon/risk/varlık/olay CSV, **denetçi paketi (ZIP)** |
+| **Bildirimler · Dizin** | — | Atama, onay bekleyen iş ve ihlal için anında e-posta; günlük hatırlatma, haftalık özet; LDAP/AD ile giriş ve gruptan rol eşleme |
 | **Benim işlerim · Arama** | — | Kişiye atanmış kontrol, aksiyon, test, doküman ve onaylar; tüm modüllerde tek kutudan arama |
 | **REST API · 2FA** | — | Salt okunur API (Bearer anahtar); TOTP iki aşamalı doğrulama, rol bazında zorunlu kılınabilir |
 
@@ -40,13 +48,16 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 
 | Bileşen | Ağırlık | Ölçüt |
 |---|---|---|
-| Ek A kontrolleri | 35 | Uygulanabilir kontrollerde uygulandı = 1, kısmen = 0,5 |
-| 4–10. maddeler | 25 | Karşılandı = 1, kısmen = 0,5 |
-| Kontrol testleri | 15 | Test planı olan kontrollerde zamanında ve etkin = 1, kısmen etkin = 0,5 |
-| Aksiyon takibi | 15 | Açık aksiyonlardan gecikmemiş olanların oranı |
-| Dokümanlar | 10 | Yürürlükte ve gözden geçirme tarihi geçmemiş olanların oranı |
+| Ek A kontrolleri | 30 | Uygulanabilir kontrollerde uygulandı = 1, kısmen = 0,5 |
+| 4–10. maddeler | 20 | Karşılandı = 1, kısmen = 0,5 |
+| Risk işleme | 15 | Kabul edilmiş ve gözden geçirmesi güncel = 1, planında = 0,75, gözden geçirmesi gecikmiş = 0,5, planı gecikmiş = 0,25, karar bekliyor = 0 |
+| Kontrol testleri | 10 | Test planı olan kontrollerde zamanında ve etkin = 1, kısmen etkin = 0,5 |
+| Aksiyon takibi | 10 | Açık aksiyonlardan gecikmemiş olanların oranı |
+| Dokümanlar | 5 | Yürürlükte ve gözden geçirme tarihi geçmemiş olanların oranı |
+| Eğitim ve farkındalık | 5 | Zorunlu eğitim uyumu ile politika onay oranının ortalaması |
+| Tedarikçiler | 5 | Etkin tedarikçilerde güncel değerlendirme ve eksiksiz sözleşme maddeleri |
 
-Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsızlık −5 (en çok −20). Ayrıca 1. aşama denetimini doğrudan durduracak **engelleyiciler** listelenir: onaylı SoA yok, son 12 ayda iç denetim ya da yönetim gözden geçirmesi yok, açık büyük uygunsuzluk, karşılanmamış madde, yürürlükte politika yok.
+Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsızlık −5 (en çok −20). Ayrıca 1. aşama denetimini doğrudan durduracak **engelleyiciler** listelenir: onaylı SoA yok, son 12 ayda iç denetim ya da yönetim gözden geçirmesi yok, açık büyük uygunsuzluk, karşılanmamış madde, yürürlükte politika yok, risk değerlendirmesi yok, iştahı aşıp kararı verilmemiş ya da planı gecikmiş risk, 72 saati geçmiş bildirilmemiş kişisel veri ihlali.
 
 ---
 
@@ -152,6 +163,8 @@ journalctl -u beyan-evidence-check.service
 | `beyan-evidence-check` | Her gün 08:00 | Süresi dolan kanıtları listeler; `notify_email` ayarlıysa e-posta atar |
 | `beyan-backup` | Her gece 03:15 | `mariadb-dump --triggers` + kanıt arşivi + `SHA256SUMS` |
 | `beyan-riskops-sync` | Her gece 02:30 | Bağlı risklerin başlık ve durumunu RiskOps'tan tazeler |
+| `beyan-notify` | Her gün 07:30 | Günlük hatırlatmalar; pazartesi haftalık özet (`bin/notify.php`) |
+| `beyan-mail` | 2 dakikada bir | E-posta kuyruğunu gönderir (yeniden deneme ve hata kaydıyla) |
 
 ### Yedekten geri dönüş
 
@@ -182,6 +195,43 @@ Yapılandırılmamışsa risk kodları (`RISK-YYYY-NNNN`) elle girilir ve açık
 
 ---
 
+## E-posta bildirimleri
+
+İletiler önce `mail_queue` tablosuna yazılır, `beyan-mail` zamanlayıcısı gönderir; SMTP hatası isteği bozmaz. Aynı olay için ikinci ileti üretilmez (tekilleştirme anahtarı). Kullanıcılar **Hesabım → Güvenlik** sayfasından anında / günlük / haftalık tercihlerini seçer. **Yönetim → E-posta** sayfası kuyruğu, test iletisini ve yeniden denemeyi gösterir.
+
+```php
+'app_url' => 'https://beyan.kurum.local',
+'mail' => ['transport' => 'smtp', 'host' => 'smtp.kurum.local', 'port' => 587, 'encryption' => 'starttls',
+           'username' => 'beyan', 'password' => '...', 'from' => 'beyan@kurum.local', 'from_name' => 'Beyan BGYS',
+           'verify_peer' => true],
+```
+
+`transport` `off` iken iletiler kuyrukta bekler; `log` yalnızca günlüğe yazar.
+
+## LDAP / Active Directory
+
+Yerel hesap önce denenir; yoksa ve dizin açıksa kullanıcı dizinde doğrulanır, ilk girişte hesabı açılır ve her girişte rolü gruplardan yeniden hesaplanır (en yetkili eşleşme). Hiçbir grubu eşlenmeyen, e-postası olmayan ya da **aynı e-postalı yerel hesabı olan** dizin kullanıcısı reddedilir. Bağlantı yalnızca `ldaps://` ya da StartTLS ile, sertifika doğrulanarak kurulur; filtreler `ldap_escape` ile kaçışlanır; iç içe gruplar (AD `1.2.840.113556.1.4.1941`) desteklenir. Dizin hesaplarının parolası ve rolü Beyan'da değiştirilemez.
+
+```php
+'ldap' => ['enabled' => true, 'uri' => 'ldaps://dc01.kurum.local', 'starttls' => false, 'ca_file' => '',
+           'base_dn' => 'DC=kurum,DC=local', 'bind_dn' => 'CN=svc-beyan,OU=Servis,DC=kurum,DC=local', 'bind_password' => '...',
+           'nested_groups' => true,
+           'role_map' => ['CN=Beyan-Yonetici,OU=Gruplar,DC=kurum,DC=local' => 'admin',
+                          'CN=Beyan-Onay,OU=Gruplar,DC=kurum,DC=local'     => 'approver',
+                          'CN=BGYS-Ekip,OU=Gruplar,DC=kurum,DC=local'      => 'editor',
+                          'CN=Domain Users,CN=Users,DC=kurum,DC=local'     => 'viewer']],
+```
+
+**Yönetim → Dizin (LDAP)** sayfası bağlantıyı sınar ve bir hesabı hesap açmadan dener.
+
+## Denetçi paketi
+
+**Raporlar → Denetçi paketi** (yönetici ve onaylayıcı) tek bir ZIP üretir: onaylı SoA (JSON, CSV ve yazdırılabilir HTML), kayıtlar (risk, varlık, tedarikçi, olay, aksiyon, bulgu, test, doküman), eğitim matrisi ve onaylar, mevzuat kapsaması, kanıt dosyaları (`index.csv` ile özet doğrulaması), seçilen dönemin denetim izi, `manifest.json` ve `SHA256SUMS`. Her paketin özeti ve kim tarafından üretildiği değiştirilemez biçimde kaydedilir.
+
+```bash
+unzip beyan-denetci-paketi-*.zip -d paket && cd paket && sha256sum -c SHA256SUMS
+```
+
 ## REST API (salt okunur)
 
 **Ayarlar → API anahtarları** sayfasından anahtar üretilir. Anahtar `byn_` ile başlar ve yalnızca bir kez gösterilir; Beyan yalnızca SHA-256 özetini saklar.
@@ -195,7 +245,10 @@ curl -H "Authorization: Bearer byn_…" https://beyan.kurum.local/api/v1/readine
 | `GET /api/v1/soa` | Yürürlükteki SoA kayıtları ve onay özeti |
 | `GET /api/v1/readiness` | Hazırlık skoru, bileşenler, cezalar, engelleyiciler |
 | `GET /api/v1/actions?status=open` | Aksiyonlar (`active` varsayılan) |
-| `GET /api/v1/risks/{RISK-YYYY-NNNN}/controls` | Bir riske bağlı kontroller ve SoA durumları (RiskOps için) |
+| `GET /api/v1/risks` | İç risk kaydı: doğal/kalan puan, durum, sahip |
+| `GET /api/v1/risks/{RISK-…\|RSK-…}/controls` | Bir riske bağlı kontroller ve SoA durumları (RiskOps ya da iç kayıt) |
+| `GET /api/v1/assets` · `/suppliers` · `/incidents` | Varlık envanteri, tedarikçiler, olaylar |
+| `GET /api/v1/compliance/{KOD}` | Bir mevzuat çerçevesinin gereksinim bazında kapsaması |
 
 ## İki aşamalı doğrulama
 
@@ -232,7 +285,14 @@ clauses ── clause_status                                      │
    └──< evidence_clause >── evidence  ◄───────────────────────┘
 audits ──< audit_findings ──< actions >── reviews
                                  (kaynak: boşluk · denetim · test · YGG · risk)
-api_tokens · sequences (AKS-2026-0001, DEN-2026-01, BUL-…, YGG-…)
+assets ──< risk_assets >── risks ──< risk_controls >── controls
+   │                         └──< risk_history         (yalnızca eklenebilir)
+suppliers ──< supplier_assessments                      (yalnızca eklenebilir)
+incidents ──< incident_events · incident_assets · incident_controls
+personnel ──< training_records >── trainings ;  personnel ──< document_acks >── documents
+frameworks ──< fw_requirements ──< fw_mappings >── controls
+mail_queue · notification_prefs · audit_packs
+api_tokens · sequences (AKS-, DEN-, BUL-, YGG-, RSK-, VRL-, TED-, OLY-, EGT-)
 audit_log                           (yalnızca eklenebilir)
 ```
 
@@ -242,7 +302,7 @@ Bir SoA silinmez ya da üzerine yazılmaz; her değişiklik yeni bir sürümdür
 
 ## Geliştirme ve test
 
-84 entegrasyon testi gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi, denetim izini değiştirmeyi, doğrulanmış aksiyonu düzenlemeyi, uygunsuzluğu aksiyonsuz kapatmayı ve test kaydını silmeyi dener ve her birinin reddedildiğini kontrol eder. TOTP, RFC 6238'in resmî test vektörleriyle doğrulanır.
+136 entegrasyon testi gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi, denetim izini değiştirmeyi, doğrulanmış aksiyonu düzenlemeyi, uygunsuzluğu aksiyonsuz kapatmayı, test kaydını silmeyi, risk sahibi olmayan birinin kalan riski kabul etmesini, değerlendirmesiz tedarikçiyi etkinleştirmeyi, olayı kök nedensiz kapatmayı ve eğitim kaydını değiştirmeyi dener ve her birinin reddedildiğini kontrol eder. LDAP girişi sahte dizinle, denetçi paketi ZIP içeriği ve özetleriyle sınanır. TOTP, RFC 6238'in resmî test vektörleriyle doğrulanır.
 
 ```bash
 BEYAN_CONFIG=tests/config.test.php php tests/run.php

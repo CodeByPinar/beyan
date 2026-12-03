@@ -74,18 +74,19 @@ final class Documents
         $months = in_array($months, [6, 12, 24, 36], true) ? $months : 12;
         $evidence = ctype_digit((string) ($in['evidence_id'] ?? '')) && (int) $in['evidence_id'] > 0 ? (int) $in['evidence_id'] : null;
         $summary = trim((string) ($in['summary'] ?? '')) ?: null;
+        $ack = !empty($in['requires_ack']) ? 1 : 0;
         $controls = array_filter(array_map('intval', (array) ($in['controls'] ?? [])));
         $clauses = array_filter(array_map('intval', (array) ($in['clauses'] ?? [])));
 
-        return Db::tx(static function () use ($doc, $code, $title, $type, $version, $owner, $class, $months, $evidence, $summary, $controls, $clauses, $userId): string {
+        return Db::tx(static function () use ($doc, $code, $title, $type, $version, $owner, $class, $months, $evidence, $summary, $ack, $controls, $clauses, $userId): string {
             if ($doc === null) {
                 if (Db::value('SELECT 1 FROM documents WHERE code = ?', [$code])) {
                     throw new \DomainException("$code kodu zaten kullanılıyor.");
                 }
                 $id = Db::insert(
                     'INSERT INTO documents (code, title, doc_type, version, classification, owner_user_id, review_months,
-                            evidence_id, summary, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$code, mb_substr($title, 0, 200), $type, mb_substr($version, 0, 20), $class, $owner, $months, $evidence, $summary, $userId]
+                            evidence_id, summary, requires_ack, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [$code, mb_substr($title, 0, 200), $type, mb_substr($version, 0, 20), $class, $owner, $months, $evidence, $summary, $ack, $userId]
                 );
                 Audit::log('document.create', 'document', $code);
             } else {
@@ -93,11 +94,11 @@ final class Documents
                 $versionChanged = $version !== $doc['version'];
                 Db::exec(
                     'UPDATE documents SET title = ?, doc_type = ?, version = ?, classification = ?, owner_user_id = ?,
-                            review_months = ?, evidence_id = ?, summary = ?, updated_by = ?' .
+                            review_months = ?, evidence_id = ?, summary = ?, requires_ack = ?, updated_by = ?' .
                     // Yeni sürüm onay gerektirir: yürürlükteyse taslağa düşer.
                     ($versionChanged ? ", status = IF(status = 'active', 'draft', status), approved_by = NULL, approved_on = NULL" : '') .
                     ' WHERE id = ?',
-                    [mb_substr($title, 0, 200), $type, mb_substr($version, 0, 20), $class, $owner, $months, $evidence, $summary, $userId, $id]
+                    [mb_substr($title, 0, 200), $type, mb_substr($version, 0, 20), $class, $owner, $months, $evidence, $summary, $ack, $userId, $id]
                 );
                 Audit::log('document.update', 'document', $doc['code'], ['version' => $version]);
                 $code = $doc['code'];

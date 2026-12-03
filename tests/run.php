@@ -327,7 +327,7 @@ unlink($tmp);
 
 test('hazırlık skoru 0–100 ve engelleyiciler listelenir', function () {
     $r = Beyan\Readiness::compute();
-    ok($r['score'] >= 0 && $r['score'] <= 100 && count($r['parts']) === 5 && is_array($r['blockers']));
+    ok($r['score'] >= 0 && $r['score'] <= 100 && count($r['parts']) === 8 && is_array($r['blockers']));
 });
 test('API anahtarı yalnızca özetiyle saklanır', function () use ($editor) {
     $t = Beyan\Api::createToken('test', (int) $editor['id']);
@@ -339,6 +339,196 @@ test('arama birden çok modülde sonuç döner', function () {
     $g = Beyan\Search::run('8.13');
     ok(isset($g['Ek A kontrolleri']) && isset($g['Aksiyonlar']), implode(',', array_keys($g)));
 });
+
+echo "\nRisk kaydı ve varlıklar\n";
+$admin = $mk('admin@test.local', 'admin');
+$asset = Beyan\Assets::create(['name' => 'Test WMS', 'asset_type' => 'software', 'owner_user_id' => (string) $editor['id'],
+    'classification' => 'confidential', 'conf' => '3', 'integ' => '2', 'avail' => '3', 'personal_data' => '1'], (int) $editor['id']);
+$assetRow = Beyan\Assets::get($asset);
+test('varlık kritikliği GBE değerlerinin en yükseği', fn () => ok((int) $assetRow['criticality'] === 3));
+test('varlık silinemez (tetikleyici)', fn () => throws(fn () => Db::exec('DELETE FROM assets WHERE id = ?', [$assetRow['id']]), 'silinemez'));
+
+$rk = Beyan\Risks::create(['title' => 'Test fidye yazılımı', 'threat' => 'Fidye yazılımı', 'vulnerability' => 'Yama eksik', 'consequence' => 'availability', 'owner_user_id' => (string) $editor['id'],
+    'likelihood' => '5', 'impact' => '5', 'asset_ids' => [(int) $assetRow['id']]], (int) $editor['id']);
+$risk = static fn () => Beyan\Risks::get($rk);
+test('risk "değerlendirildi" açılır, doğal puan olasılık × etki', fn () => ok($risk()['status'] === 'open' && (int) $risk()['inherent_score'] === 25));
+test('yeni risk doğrudan "işleniyor" eklenemez', fn () => throws(fn () => Db::exec(
+    "INSERT INTO risks (code, title, consequence, owner_user_id, likelihood, impact, status, created_by, updated_by)
+     VALUES ('RSK-X', 'x', 'integrity', ?, 1, 1, 'treating', ?, ?)", [$editor['id'], $editor['id'], $editor['id']]), 'değerlendirildi'));
+test('azaltma kararı kontrolsüz verilemez (6.1.3 b)', fn () => throws(fn () => Beyan\Risks::decide($risk(),
+    ['treatment' => 'reduce', 'res_likelihood' => '4', 'res_impact' => '4', 'treatment_plan' => 'EDR', 'target_date' => date('Y-m-d', strtotime('+30 days'))],
+    (int) $editor['id']), 'kontrol'));
+test('işleme planı ve hedef tarih zorunlu', fn () => throws(fn () => Beyan\Risks::decide($risk(),
+    ['treatment' => 'transfer', 'res_likelihood' => '3', 'res_impact' => '3'], (int) $editor['id']), 'zorunlu'));
+Beyan\Risks::setControls($risk(), [(int) $ctrl('8.7')['id'], (int) $ctrl('8.13')['id']]);
+Beyan\Risks::decide($risk(), ['treatment' => 'reduce', 'res_likelihood' => '4', 'res_impact' => '4', 'treatment_plan' => 'EDR ve yedek',
+    'target_date' => date('Y-m-d', strtotime('+30 days'))], (int) $editor['id']);
+test('karar sonrası "işleniyor", kalan puan 16', fn () => ok($risk()['status'] === 'treating' && (int) $risk()['residual_score'] === 16));
+test('azaltılan riske bağlı kontrol SoA risk bağlantılarında görünür', fn () => ok(Soa::hasOpenRisk((int) $ctrl('8.7')['id'])));
+test('kalan riski risk sahibi dışında biri kabul edemez', fn () => throws(fn () => Beyan\Risks::accept($risk(), 'Kabul', (int) $approver['id']), 'risk sahibi'));
+test('iştahı aşan kalan riski düzenleyici rolündeki sahip kabul edemez', fn () => throws(fn () => Beyan\Risks::accept($risk(), 'Kabul', (int) $editor['id']), 'iştah'));
+test('azaltılan riskin son kontrolü kaldırılamaz', fn () => throws(fn () => Beyan\Risks::setControls($risk(), [])));
+test('risk silinemez', fn () => throws(fn () => Db::exec('DELETE FROM risks WHERE code = ?', [$rk]), 'silinemez'));
+test('risk geçmişi kayıtlı ve değiştirilemez', function () use ($risk) {
+    ok(count(Beyan\Risks::history((int) $risk()['id'])) >= 2);
+    throws(fn () => Db::exec('UPDATE risk_history SET status = ? WHERE risk_id = ?', ['closed', $risk()['id']]));
+});
+test('ısı haritası doğal riski doğru hücrede sayar', fn () => ok((int) (Beyan\Risks::heatmap('inherent')[5][5] ?? 0) === 1));
+
+echo "\nTedarikçiler\n";
+$yes = array_fill_keys(array_keys(Beyan\Suppliers::QUESTIONS), 'yes');
+$no = array_fill_keys(array_keys(Beyan\Suppliers::QUESTIONS), 'no');
+$sc = Beyan\Suppliers::create(['name' => 'Test Bulut', 'service' => 'IaaS', 'category' => 'cloud', 'criticality' => 'high',
+    'data_access' => 'personal', 'owner_user_id' => (string) $editor['id'], 'cl_nda' => '1', 'cl_security' => '1', 'cl_incident_notice' => '1'], (int) $editor['id']);
+$sup = static fn () => Beyan\Suppliers::get($sc);
+test('anket puanı ağırlıklı ve "uygulanmaz" paydadan düşer', fn () => ok(Beyan\Suppliers::score($yes) === 100 && Beyan\Suppliers::score($no) === 0
+    && Beyan\Suppliers::score(['policy' => 'yes'] + array_fill_keys(array_keys(Beyan\Suppliers::QUESTIONS), 'na')) === 100));
+test('değerlendirilmemiş tedarikçi etkinleştirilemez (5.19)', fn () => throws(fn () => Beyan\Suppliers::setStatus($sup(), 'active', (int) $editor['id']), 'değerlendirme'));
+test('70 altı puanla doğrudan onay verilemez', fn () => throws(fn () => Beyan\Suppliers::assess($sup(), ['q' => $no, 'result' => 'approved'], (int) $editor['id']), '70'));
+Beyan\Suppliers::assess($sup(), ['q' => $yes, 'result' => 'approved', 'assessed_on' => date('Y-m-d')], (int) $editor['id']);
+test('kişisel veri işleyen tedarikçi DPA olmadan etkinleşemez (KVKK)', fn () => throws(fn () => Beyan\Suppliers::setStatus($sup(), 'active', (int) $editor['id']), 'veri işleme'));
+test('eksik sözleşme maddeleri profile göre hesaplanır', fn () => ok(Beyan\Suppliers::missingClauses($sup()) === ['cl_data_return', 'cl_dpa', 'cl_subprocessor', 'cl_sla'],
+    implode(',', Beyan\Suppliers::missingClauses($sup()))));
+Db::exec('UPDATE suppliers SET cl_dpa = 1, cl_data_return = 1 WHERE code = ?', [$sc]);
+test('DPA eklenince etkinleşir', function () use ($sup, $editor) {
+    Beyan\Suppliers::setStatus($sup(), 'active', (int) $editor['id']);
+    ok($sup()['status'] === 'active');
+});
+test('değerlendirmeler değiştirilemez', fn () => throws(fn () => Db::exec('UPDATE supplier_assessments SET score = 1')));
+test('ret sonucu çalışan tedarikçiyi askıya alır', function () use ($sup, $editor, $no) {
+    Beyan\Suppliers::assess($sup(), ['q' => $no, 'result' => 'rejected', 'assessed_on' => date('Y-m-d')], (int) $editor['id']);
+    ok($sup()['status'] === 'suspended');
+});
+test('sonlandırma veri iadesi açıklaması ister', fn () => throws(fn () => Beyan\Suppliers::setStatus($sup(), 'terminated', (int) $editor['id']), '5.22'));
+
+echo "\nOlay kaydı\n";
+$detected = date('Y-m-d H:i:00', strtotime('-10 hours'));
+$ic = Beyan\Incidents::create(['title' => 'Test ihlali', 'description' => 'Test açıklaması', 'category' => 'data_leak', 'severity' => 'high', 'detected_at' => $detected,
+    'personal_data_breach' => '1', 'asset_ids' => [(int) $assetRow['id']], 'control_ids' => [(int) $ctrl('8.12')['id']]], (int) $editor['id']);
+$inc = static fn () => Beyan\Incidents::get($ic);
+test('KVKK bildirim süresi tespit + 72 saat', fn () => ok($inc()['notify_deadline'] === date('Y-m-d H:i:s', strtotime($detected) + 72 * 3600)
+    && abs(Beyan\Incidents::hoursLeft($inc()) - 62) < 0.2));
+test('geçersiz durum geçişi reddedilir', fn () => throws(fn () => Beyan\Incidents::transition($inc(), 'closed', (int) $editor['id'])));
+test('sorumlu atanmadan ön değerlendirmeye alınamaz', fn () => throws(fn () => Beyan\Incidents::transition($inc(), 'triage', (int) $editor['id']), 'sorumlu'));
+Beyan\Incidents::transition($inc(), 'triage', (int) $editor['id'], ['handler_user_id' => (string) $editor['id']]);
+test('Kurul bildirimi tespit zamanından önce olamaz', fn () => throws(fn () => Beyan\Incidents::kvkk($inc(),
+    ['authority_notified_at' => date('Y-m-d\TH:i', strtotime('-20 hours'))], (int) $editor['id'])));
+Beyan\Incidents::kvkk($inc(), ['authority_notified_at' => date('Y-m-d\TH:i'), 'authority_ref' => 'KVKK-2026-1'], (int) $editor['id']);
+test('bildirilen ihlalin kişisel veri işareti kaldırılamaz', fn () => throws(fn () => Db::exec(
+    'UPDATE incidents SET personal_data_breach = 0 WHERE code = ?', [$ic]), 'kaldırılamaz'));
+Beyan\Incidents::transition($inc(), 'resolved', (int) $editor['id']);
+test('kök neden ve ders olmadan kapatılamaz (5.27)', fn () => throws(fn () => Beyan\Incidents::transition($inc(), 'closed', (int) $editor['id']), '5.27'));
+test('olay zaman çizelgesi değiştirilemez', fn () => throws(fn () => Db::exec('UPDATE incident_events SET body = ?', ['x'])));
+test('uygulandı denen kontrol yüksek olayda tutarlılık bulgusu üretir', function () {
+    $codes = array_column(Consistency::findings((int) Soa::workingVersion()['id']), 'code');
+    ok(in_array('incident_vs_implemented', $codes, true), implode(',', array_unique($codes)));
+});
+
+echo "\nEğitim ve farkındalık\n";
+Beyan\Training::savePerson(null, ['sicil' => 'T-1', 'name' => 'Test Kişi', 'department' => 'BT', 'email' => 'Editor@Test.Local']);
+Beyan\Training::savePerson(null, ['sicil' => 'T-2', 'name' => 'İkinci Kişi', 'department' => 'Muhasebe']);
+$p1 = Db::one("SELECT * FROM personnel WHERE sicil = 'T-1'");
+$p2 = Db::one("SELECT * FROM personnel WHERE sicil = 'T-2'");
+test('personel aynı e-postalı kullanıcıya bağlanır', fn () => ok((int) $p1['user_id'] === (int) $editor['id']));
+$tc = Beyan\Training::saveTraining(null, ['title' => 'Farkındalık', 'topic' => 'awareness', 'audience' => 'all', 'validity_months' => '12',
+    'pass_score' => '70', 'mandatory' => '1', 'owner_user_id' => (string) $editor['id']], (int) $editor['id']);
+$tr = Beyan\Training::training($tc);
+test('geçme puanlı eğitimde puansız kayıt girilemez', fn () => throws(fn () => Beyan\Training::record($tr, [(int) $p1['id']], date('Y-m-d'), 'online', [], null, (int) $editor['id']), 'puan'));
+test('ileri tarihli eğitim kaydı girilemez', fn () => throws(fn () => Beyan\Training::record($tr, [(int) $p1['id']],
+    date('Y-m-d', strtotime('+2 days')), 'online', [(int) $p1['id'] => '90'], null, (int) $editor['id']), 'ileri'));
+Beyan\Training::record($tr, [(int) $p1['id'], (int) $p2['id']], date('Y-m-d'), 'online', [(int) $p1['id'] => '90', (int) $p2['id'] => '50'], null, (int) $editor['id']);
+test('eğitim matrisi: biri geçerli, biri başarısız → %50', function () {
+    $m = Beyan\Training::matrix();
+    ok($m['required'] === 2 && $m['pct'] === 50, json_encode(['r' => $m['required'], 'p' => $m['pct']]));
+});
+test('eğitim kayıtları değiştirilemez', fn () => throws(fn () => Db::exec('UPDATE training_records SET score = 100')));
+test('personel silinemez', fn () => throws(fn () => Db::exec('DELETE FROM personnel WHERE id = ?', [$p2['id']]), 'silinemez'));
+Beyan\Training::leave($p2, date('Y-m-d'));
+test('ayrılan personele eğitim kaydı girilemez', fn () => throws(fn () => Beyan\Training::record($tr, [(int) $p2['id']], date('Y-m-d'), 'online',
+    [(int) $p2['id'] => '90'], null, (int) $editor['id']), 'Ayrılmış'));
+
+echo "\nMevzuat eşleme\n";
+test('BİG Rehberi, KVKK ve NIST CSF 2.0 yüklü', fn () => ok((int) Db::value("SELECT COUNT(*) FROM frameworks WHERE code IN ('BIG-REHBER','KVKK-TIT','NIST-CSF-2')") === 3
+    && (int) Db::value('SELECT COUNT(*) FROM fw_requirements') >= 30 && (int) Db::value('SELECT COUNT(*) FROM fw_mappings') > 0));
+test('hariç tutulan kontrole dayanan gereksinim çelişki olarak raporlanır', function () use ($ctrl) {
+    $req = Db::one("SELECT r.id FROM fw_requirements r JOIN frameworks f ON f.id = r.framework_id WHERE f.code = 'NIST-CSF-2' ORDER BY r.sort_key LIMIT 1");
+    Db::exec('INSERT IGNORE INTO fw_mappings (requirement_id, control_id) VALUES (?, ?)', [$req['id'], $ctrl('8.30')['id']]);
+    ok(in_array((int) $req['id'], array_map(static fn ($c) => (int) $c['req']['id'], Beyan\Frameworks::conflicts()), true));
+});
+test('kapsam dışı gereksinim gerekçe ister', function () {
+    $r = Beyan\Frameworks::requirement((int) Db::value('SELECT id FROM fw_requirements LIMIT 1'));
+    throws(fn () => Beyan\Frameworks::saveRequirement($r, ['applicable' => '0'], 1), 'gerekçe');
+});
+
+echo "\nBildirimler ve e-posta\n";
+test('ileti başlıkları UTF-8 kodlu, gövde base64', function () {
+    $m = Beyan\Mailer::message('a@b.test', "Konu\r\nBcc: x@y.test ğüş", "Merhaba\nDünya");
+    ok(str_contains($m, 'Subject: =?UTF-8?B?') && !str_contains($m, "\r\nBcc:") && str_contains($m, 'Content-Transfer-Encoding: base64'));
+});
+test('aynı anahtarlı bildirim ikinci kez kuyruğa girmez', function () use ($editor) {
+    $u = Db::one('SELECT * FROM users WHERE id = ?', [$editor['id']]);
+    ok(Beyan\Notify::enqueue($u, 'immediate', 'test', 'Deneme', 'x', 'k1') && !Beyan\Notify::enqueue($u, 'immediate', 'test', 'Deneme', 'x', 'k1'));
+});
+test('kapatılan tercihte bildirim kuyruğa girmez', function () use ($approver) {
+    Beyan\Notify::savePrefs((int) $approver['id'], ['immediate' => '0', 'daily' => '1', 'digest' => 'weekly']);
+    $u = Db::one('SELECT * FROM users WHERE id = ?', [$approver['id']]);
+    ok(!Beyan\Notify::enqueue($u, 'immediate', 'test', 'Deneme', 'x', 'k2') && Beyan\Notify::enqueue($u, 'daily', 'test', 'Deneme', 'x', 'k3'));
+});
+test('risk kabul bekliyor bildirimi sahibine gider', function () use ($rk, $editor) {
+    Beyan\Notify::riskAwaitingAcceptance($rk);
+    ok((int) Db::value("SELECT COUNT(*) FROM mail_queue WHERE to_user_id = ? AND subject LIKE ?", [$editor['id'], "%$rk%"]) >= 1);
+});
+
+echo "\nLDAP / Active Directory\n";
+Beyan\Config::set('ldap', ['enabled' => true, 'role_map' => [
+    'CN=Beyan-Okur,OU=Gruplar,DC=ornek,DC=local' => 'viewer',
+    'CN=Beyan-Onay,OU=Gruplar,DC=ornek,DC=local' => 'approver',
+]]);
+Beyan\Ldap::use(new Beyan\FakeDirectory([
+    'ali'    => ['password' => 'p1', 'dn' => 'CN=Ali,DC=ornek,DC=local', 'email' => 'ali@ornek.local', 'name' => 'Ali Veli',
+                 'groups' => ['cn=beyan-okur, ou=gruplar, dc=ornek, dc=local', 'CN=Beyan-Onay,OU=Gruplar,DC=ornek,DC=local']],
+    'yok'    => ['password' => 'p2', 'dn' => 'CN=Yok', 'email' => 'yok@ornek.local', 'name' => 'Yok', 'groups' => ['CN=Baska']],
+    'editor' => ['password' => 'p3', 'dn' => 'CN=E', 'email' => 'editor@test.local', 'name' => 'Çakışma', 'groups' => ['CN=Beyan-Onay,OU=Gruplar,DC=ornek,DC=local']],
+]));
+test('dizin kullanıcısı en yüksek eşlenen rolle oluşturulur (DN büyük/küçük harf duyarsız)', function () {
+    $u = Beyan\Ldap::login('ali', 'p1');
+    ok($u !== null && $u['role'] === 'approver' && $u['auth_source'] === 'ldap');
+});
+test('yanlış parola ve boş parola reddedilir', fn () => ok(Beyan\Ldap::login('ali', 'x') === null && Beyan\Ldap::login('ali', '') === null));
+test('hiçbir grubu eşlenmeyen kullanıcı reddedilir', fn () => ok(Beyan\Ldap::login('yok', 'p2') === null
+    && !Db::value("SELECT 1 FROM users WHERE email = 'yok@ornek.local'")));
+test('dizin, aynı e-postalı yerel hesabı ele geçiremez', fn () => ok(Beyan\Ldap::login('editor', 'p3') === null
+    && Db::value("SELECT role FROM users WHERE email = 'editor@test.local'") === 'editor'));
+test('grup değişince rol eşitlenir', function () {
+    Beyan\Config::set('ldap.role_map', ['CN=Beyan-Okur,OU=Gruplar,DC=ornek,DC=local' => 'viewer']);
+    ok(Beyan\Ldap::login('ali', 'p1')['role'] === 'viewer');
+});
+Beyan\Config::set('ldap', ['enabled' => false]);
+Beyan\Ldap::use(null);
+
+echo "\nDenetçi paketi\n";
+if (!Beyan\AuditPack::available()) {
+    echo "  (atlandı: ZipArchive yok)\n";
+} else {
+    test('paket bölümleri, manifest ve SHA256SUMS içerir', function () use ($editor) {
+        $p = Beyan\AuditPack::build(['sections' => ['soa', 'registers', 'training', 'frameworks', 'auditlog'], 'log_months' => 1], (int) $editor['id']);
+        $z = new ZipArchive();
+        ok($z->open($p['path']) === true);
+        $names = [];
+        for ($k = 0; $k < $z->numFiles; $k++) {
+            $names[] = $z->getNameIndex($k);
+        }
+        $sums = (string) $z->getFromName('SHA256SUMS');
+        $soa = $z->getFromName('01-soa/' . basename((string) current(array_filter($names, static fn ($n) => str_starts_with($n, '01-soa/') && str_ends_with($n, '.json')))));
+        $z->close();
+        $sha = hash_file('sha256', $p['path']);
+        unlink($p['path']);
+        ok(in_array('manifest.json', $names, true) && $sums !== '' && $soa !== false
+            && (bool) array_filter($names, static fn ($n) => str_starts_with($n, '02-kayitlar/')) && $sha === $p['sha256'], implode(',', $names));
+        ok((int) Db::value('SELECT COUNT(*) FROM audit_packs WHERE sha256 = ?', [$sha]) === 1);
+    });
+    test('paket kaydı değiştirilemez', fn () => throws(fn () => Db::exec('UPDATE audit_packs SET sha256 = ?', ['x'])));
+}
 
 echo "\n" . ($failed ? "\033[31m$failed başarısız\033[0m, " : '') . "$passed başarılı\n";
 exit($failed ? 1 : 0);

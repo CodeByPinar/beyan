@@ -5,6 +5,7 @@ use Beyan\Actions;
 use Beyan\Auth;
 use Beyan\Csv;
 use Beyan\HttpError;
+use Beyan\Notify;
 use Beyan\View;
 
 $A = '(?<code>AKS-\d{4}-\d{4,})';
@@ -45,6 +46,8 @@ return [
                 'finding_id' => id_or_null(query('finding_id')),
                 'review_id'  => id_or_null(query('review_id')),
                 'risk_code'  => query('risk_code'),
+                'incident_id'=> id_or_null(query('incident_id')),
+                'supplier_id'=> id_or_null(query('supplier_id')),
                 'title'      => query('title'),
             ],
         ]);
@@ -54,6 +57,9 @@ return [
         $u = Auth::require('edit');
         guard(static function () use ($u) {
             $code = Actions::create($_POST, (int) $u['id']);
+            if ((int) ($_POST['owner_user_id'] ?? 0) !== (int) $u['id']) {
+                Notify::safely(static fn () => Notify::actionAssigned($code));
+            }
             flash('ok', "$code oluşturuldu.");
             return "/actions/$code";
         }, '/actions/new');
@@ -96,7 +102,10 @@ return [
         guard(static function () use ($a, $op, $u) {
             match ($op) {
                 'start'    => Actions::start($a),
-                'complete' => Actions::complete($a, post('note'), (int) $u['id']),
+                'complete' => (static function () use ($a, $u): void {
+                    Actions::complete($a, post('note'), (int) $u['id']);
+                    Notify::safely(static fn () => Notify::actionAwaitingVerification($a['code']));
+                })(),
                 'verify'   => Actions::verify($a, post('note'), (int) $u['id']),
                 'reopen'   => Actions::reopen($a, post('note')),
                 'cancel'   => Actions::cancel($a, post('note')),

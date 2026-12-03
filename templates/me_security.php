@@ -47,6 +47,9 @@ $forced = Auth::needs2faSetup();
 
   <section class="card">
     <h2>Parola değiştir</h2>
+    <?php if ($ldap): ?>
+      <p class="muted">Kurum dizini (LDAP/Active Directory) hesabıyla giriş yapıyorsunuz. Parolanızı dizinde değiştirin; rolünüz dizin grubunuzdan gelir.</p>
+    <?php else: ?>
     <form method="post" action="/me/password" class="stack">
       <?= csrf_field() ?>
       <label>Mevcut parola <input type="password" name="current" required autocomplete="current-password"></label>
@@ -54,5 +57,17 @@ $forced = Auth::needs2faSetup();
       <label>Yeni parola (tekrar) <input type="password" name="confirm" minlength="12" required autocomplete="new-password"></label>
       <div><button class="btn">Değiştir</button></div>
     </form>
+    <?php endif; ?>
   </section>
 </div>
+
+<section class="card">
+  <h2>E-posta bildirimleri</h2>
+  <form method="post" action="/me/notifications" class="stack">
+    <?= csrf_field() ?>
+    <label class="check"><input type="checkbox" name="immediate" value="1"<?= (int) $prefs['immediate'] ? ' checked' : '' ?>> <?= e(Beyan\Notify::KINDS['immediate']) ?></label>
+    <label class="check"><input type="checkbox" name="daily" value="1"<?= (int) $prefs['daily'] ? ' checked' : '' ?>> <?= e(Beyan\Notify::KINDS['daily']) ?></label>
+    <label class="check"><input type="checkbox" name="digest" value="weekly"<?= $prefs['digest'] === 'weekly' ? ' checked' : '' ?>> <?= e(Beyan\Notify::KINDS['digest']) ?></label>
+    <div><button class="btn">Kaydet</button></div>
+  </form>
+</section>

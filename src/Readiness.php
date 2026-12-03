@@ -12,7 +12,10 @@ namespace Beyan;
  */
 final class Readiness
 {
-    public const WEIGHTS = ['annex' => 35, 'clauses' => 25, 'tests' => 15, 'actions' => 15, 'documents' => 10];
+    public const WEIGHTS = [
+        'annex' => 30, 'clauses' => 20, 'risks' => 15, 'tests' => 10, 'actions' => 10,
+        'documents' => 5, 'people' => 5, 'suppliers' => 5,
+    ];
 
     public static function compute(): array
     {
@@ -59,6 +62,45 @@ final class Readiness
         );
         $parts['documents'] = self::part('Dokümanlar', (int) ($d['ok'] ?? 0), (int) ($d['n'] ?? 0),
             ((int) ($d['ok'] ?? 0)) . ' güncel / ' . ((int) ($d['n'] ?? 0)) . ' doküman');
+
+        // Risk işleme (6.1.2/6.1.3, 8.2/8.3): kabul edilmiş ve gözden geçirmesi güncel = 1,
+        // planı zamanında işleniyor = 0,75, planı gecikmiş = 0,25, karar bekliyor = 0.
+        $rk = Db::one(
+            "SELECT COUNT(*) AS n,
+                    SUM(status = 'accepted' AND (next_review IS NULL OR next_review >= CURDATE())) AS ok,
+                    SUM(status = 'accepted' AND next_review < CURDATE()) AS review_late,
+                    SUM(status = 'treating' AND (target_date IS NULL OR target_date >= CURDATE())) AS on_track,
+                    SUM(status = 'treating' AND target_date < CURDATE()) AS late,
+                    SUM(status = 'open') AS undecided
+               FROM risks WHERE status <> 'closed'"
+        );
+        $rn = (int) $rk['n'];
+        $parts['risks'] = $rn === 0
+            ? ['label' => 'Risk işleme', 'pct' => 0, 'detail' => 'risk değerlendirmesi yok']
+            : self::part('Risk işleme', (int) $rk['ok'] + 0.5 * (int) $rk['review_late'] + 0.75 * (int) $rk['on_track'] + 0.25 * (int) $rk['late'], $rn,
+                "$rn risk: {$rk['ok']} kabul edildi, {$rk['on_track']} planında, {$rk['late']} gecikmiş, {$rk['undecided']} karar bekliyor");
+
+        // İnsan kaynağı güvenliği (7.2, 7.3, 6.3): eğitim matrisi ve politika onaylarının ortalaması.
+        $tm = Training::matrix();
+        $ack = Training::ackCompliance();
+        $parts['people'] = $tm['required'] === 0 && !Training::ackDocuments()
+            ? ['label' => 'Eğitim ve farkındalık', 'pct' => 0, 'detail' => 'zorunlu eğitim ya da onay gerektiren belge tanımlı değil']
+            : ['label' => 'Eğitim ve farkındalık', 'pct' => (int) round(($tm['pct'] + $ack) / 2),
+               'detail' => "eğitim uyumu %{$tm['pct']}, politika onayı %$ack"];
+
+        // Tedarikçiler (5.19–5.22): etkin tedarikçide güncel değerlendirme ve eksiksiz sözleşme maddeleri.
+        $sup = Suppliers::list(['status' => 'active']);
+        $sScore = 0.0;
+        $sIssues = 0;
+        foreach ($sup as $s) {
+            $okReview = !$s['review_due'] && in_array($s['last_result'], ['approved', 'conditional'], true);
+            $okClauses = !Suppliers::missingClauses($s);
+            $sScore += ($okReview ? 0.5 : 0) + ($okClauses ? 0.5 : 0);
+            $sIssues += (int) (!$okReview || !$okClauses);
+        }
+        $parts['suppliers'] = !$sup
+            ? ['label' => 'Tedarikçiler', 'pct' => 100, 'detail' => 'etkin tedarikçi yok']
+            : self::part('Tedarikçiler', $sScore, count($sup), count($sup) . " etkin tedarikçi, $sIssues tanesinde eksik");
 
         $weighted = 0.0;
         foreach (self::WEIGHTS as $k => $w) {
@@ -110,6 +152,23 @@ final class Readiness
         }
         if (!Db::value("SELECT 1 FROM documents WHERE doc_type = 'policy' AND status = 'active'")) {
             $b[] = 'Yürürlükte bir bilgi güvenliği politikası yok (5.2).';
+        }
+        if (!Db::value("SELECT 1 FROM risks WHERE status <> 'closed'")) {
+            $b[] = 'Bilgi güvenliği risk değerlendirmesi yapılmamış (6.1.2, 8.2).';
+        }
+        $ap = Risks::appetite();
+        $undecided = (int) Db::value("SELECT COUNT(*) FROM risks WHERE status = 'open' AND inherent_score > ?", [$ap]);
+        if ($undecided) {
+            $b[] = "Risk iştahını aşan $undecided risk için işleme kararı verilmemiş (6.1.3).";
+        }
+        $unowned = (int) Db::value("SELECT COUNT(*) FROM risks WHERE status = 'treating' AND residual_score > ? AND target_date < CURDATE()", [$ap]);
+        if ($unowned) {
+            $b[] = "İştahı aşan $unowned riskin işleme planı gecikmiş ve kalan risk kabul edilmemiş (6.1.3 f).";
+        }
+        $kvkk = (int) Db::value("SELECT COUNT(*) FROM incidents WHERE personal_data_breach = 1 AND authority_notified_at IS NULL
+                                   AND not_notifiable_reason IS NULL AND notify_deadline < NOW()");
+        if ($kvkk) {
+            $b[] = "$kvkk kişisel veri ihlalinde 72 saatlik KVKK Kurul bildirim süresi aşıldı (KVKK m.12/5).";
         }
         return $b;
     }

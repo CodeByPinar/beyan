@@ -77,7 +77,9 @@ final class Api
     {
         $v = Soa::workingVersion();
         return Db::all(
-            'SELECT c.code, c.title, e.applicable, e.impl_status FROM control_risk_links l
+            'SELECT c.code, c.title, e.applicable, e.impl_status
+               FROM (SELECT control_id, risk_code FROM control_risk_links
+                     UNION SELECT rc.control_id, r.code FROM risk_controls rc JOIN risks r ON r.id = rc.risk_id) l
                JOIN controls c ON c.id = l.control_id
           LEFT JOIN soa_entries e ON e.control_id = c.id AND e.soa_version_id = ?
               WHERE l.risk_code = ? ORDER BY c.sort_key',

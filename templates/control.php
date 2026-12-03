@@ -88,6 +88,46 @@ $openRisks = array_filter($risks, static fn ($r) => (int) $r['risk_open'] === 1)
 
   <div class="stack-gap">
     <section class="card">
+      <div class="section-head">
+        <h2>Risk kaydı <small class="muted">bu kontrolle azaltılan</small></h2>
+        <?php if (Auth::can('edit')): ?><a class="small" href="/risks/new">Yeni risk →</a><?php endif; ?>
+      </div>
+      <?php if (!$irisks): ?><p class="muted">İç risk kaydında bu kontrole dayanan açık risk yok.</p><?php else: ?>
+        <ul class="plain">
+          <?php foreach ($irisks as $r): ?>
+            <li class="link-row">
+              <a href="/risks/<?= e($r['code']) ?>"><b class="code"><?= e($r['code']) ?></b> <?= e($r['title']) ?></a>
+              <span><?= risk_score($r['residual_score'] !== null ? (int) $r['residual_score'] : (int) $r['inherent_score']) ?> <?= status_badge('risk', $r['status']) ?></span>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+    </section>
+
+    <?php if ($fwreqs): ?>
+    <section class="card">
+      <h2>Mevzuat gereksinimleri <small class="muted"><?= count($fwreqs) ?></small></h2>
+      <ul class="plain">
+        <?php foreach ($fwreqs as $q): ?>
+          <li class="link-row"><a href="/compliance/<?= e($q['fw_code']) ?>/<?= (int) $q['id'] ?>"><b class="code"><?= e($q['fw_code']) ?> <?= e($q['ref']) ?></b> <?= e($q['title']) ?></a></li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+    <?php endif; ?>
+
+    <?php if ($incs): ?>
+    <section class="card card-warn">
+      <h2>İlgili olaylar</h2>
+      <ul class="plain">
+        <?php foreach ($incs as $i): ?>
+          <li class="link-row"><a href="/incidents/<?= e($i['code']) ?>"><b class="code"><?= e($i['code']) ?></b> <?= e($i['title']) ?></a>
+            <span><?= status_badge('sev', $i['severity']) ?> <?= status_badge('incident', $i['status']) ?></span></li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+    <?php endif; ?>
+
+    <section class="card">
       <h2>Bağlı riskler <small class="muted">RiskOps</small></h2>
       <?php if (!$risks): ?><p class="muted">Bağlı risk yok.</p><?php else: ?>
         <ul class="plain">

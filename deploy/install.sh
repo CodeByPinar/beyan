@@ -46,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "Bilinmeyen seçenek: $1" >&2; exit 2 ;;
   esac
 done
+SCHEME=https; [[ $TLS -eq 0 ]] && SCHEME=http
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 say()  { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -65,7 +66,7 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   nginx mariadb-server openssl rsync ca-certificates \
   php${PHP_VER}-fpm php${PHP_VER}-cli php${PHP_VER}-mysql php${PHP_VER}-mbstring \
-  php${PHP_VER}-intl php${PHP_VER}-xml >/dev/null
+  php${PHP_VER}-intl php${PHP_VER}-xml php${PHP_VER}-zip php${PHP_VER}-ldap >/dev/null
 
 svc() { # svc start|restart|reload|enable NAME
   if [[ $HAS_SYSTEMD -eq 1 ]]; then systemctl "$1" "$2"; else service "$2" "${1/enable/start}" >/dev/null || true; fi
@@ -106,12 +107,27 @@ return [
     'debug' => false,
     'riskops' => ['url' => '', 'token' => ''],
     'notify_email' => '',
+    'app_url' => '$SCHEME://$DOMAIN',
+    // E-posta: transport smtp | log | off. Parola yalnızca bu dosyada durur.
+    'mail' => ['transport' => 'off', 'host' => '', 'port' => 587, 'encryption' => 'starttls',
+               'username' => '', 'password' => '', 'from' => '', 'from_name' => 'Beyan BGYS', 'verify_peer' => true],
+    // Dizin (LDAP/AD) girişi. Ayrıntı: README > Dizin ile giriş.
+    'ldap' => ['enabled' => false, 'uri' => '', 'starttls' => false, 'ca_file' => '', 'base_dn' => '',
+               'bind_dn' => '', 'bind_password' => '', 'nested_groups' => true, 'role_map' => []],
 ];
 PHP
   chown root:"$APP_USER" "$CONF_DIR/config.php"
   chmod 0640 "$CONF_DIR/config.php"
 else
   echo "    $CONF_DIR/config.php mevcut; veritabanı hesaplarına dokunulmadı."
+  # v0.3 ile gelen anahtarlar yoksa varsayılanlarını ekle (mevcut değerlere dokunmadan).
+  add_conf() { # add_conf KEY 'PHP satırı'
+    grep -q "'$1'" "$CONF_DIR/config.php" || sed -i "s|^];[[:space:]]*$|    $2\n];|" "$CONF_DIR/config.php"
+  }
+  add_conf app_url "'app_url' => '$SCHEME://$DOMAIN',"
+  add_conf mail "'mail' => ['transport' => 'off', 'host' => '', 'port' => 587, 'encryption' => 'starttls', 'username' => '', 'password' => '', 'from' => '', 'from_name' => 'Beyan BGYS', 'verify_peer' => true],"
+  add_conf ldap "'ldap' => ['enabled' => false, 'uri' => '', 'starttls' => false, 'ca_file' => '', 'base_dn' => '', 'bind_dn' => '', 'bind_password' => '', 'nested_groups' => true, 'role_map' => []],"
+  php -l "$CONF_DIR/config.php" >/dev/null || die "config.php güncellemesi bozuldu"
 fi
 
 say "Migration'lar"
@@ -146,7 +162,8 @@ if [[ $HAS_SYSTEMD -eq 1 ]]; then
   say "systemd zamanlayıcıları"
   install -m 0644 "$SRC_DIR"/deploy/systemd/*.service "$SRC_DIR"/deploy/systemd/*.timer /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable --now beyan-evidence-check.timer beyan-backup.timer beyan-riskops-sync.timer
+  systemctl enable --now beyan-evidence-check.timer beyan-backup.timer beyan-riskops-sync.timer \
+    beyan-notify.timer beyan-mail.timer
 else
   warn "systemd yok (konteyner?); zamanlayıcılar atlandı."
 fi
@@ -175,7 +192,6 @@ if [[ "$USER_COUNT" == "0" ]]; then
   fi
 fi
 
-SCHEME=https; [[ $TLS -eq 0 ]] && SCHEME=http
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 say "Kurulum tamam"
 echo "    Adres:  $SCHEME://$DOMAIN/   (ya da $SCHEME://${IP:-sunucu-ip}/)"

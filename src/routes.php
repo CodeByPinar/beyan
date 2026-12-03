@@ -115,6 +115,15 @@ return [
             'findings' => $findings,
             'counts'   => Consistency::counts($findings),
             'readiness'=> \Beyan\Readiness::compute(),
+            'heat'     => \Beyan\Risks::heatmap('residual'),
+            'heatIn'   => \Beyan\Risks::heatmap('inherent'),
+            'appetite' => \Beyan\Risks::appetite(),
+            'rstats'   => \Beyan\Risks::stats(),
+            'istats'   => \Beyan\Incidents::stats(),
+            'sstats'   => \Beyan\Suppliers::stats(),
+            'tpct'     => \Beyan\Training::matrix()['pct'],
+            'ackpct'   => \Beyan\Training::ackCompliance(),
+            'ttarget'  => (int) setting('training_target', '90'),
             'isms'     => Db::one(
                 "SELECT (SELECT COUNT(*) FROM actions WHERE status IN ('open','in_progress')) AS actions_open,
                         (SELECT COUNT(*) FROM actions WHERE status IN ('open','in_progress') AND due_date < CURDATE()) AS actions_late,
@@ -170,7 +179,7 @@ return [
                 'SELECT e.*, c.code, c.title, c.theme, u.name AS owner_name,
                         (SELECT COUNT(*) FROM evidence_control ec JOIN evidence ev ON ev.id = ec.evidence_id
                           WHERE ec.control_id = c.id AND ev.deleted_at IS NULL) AS evidence_count,
-                        (SELECT COUNT(*) FROM control_risk_links l WHERE l.control_id = c.id AND l.risk_open = 1) AS risk_count
+                        (SELECT COUNT(*) FROM ' . \Beyan\Risks::OPEN_LINKS . ' l WHERE l.control_id = c.id) AS risk_count
                    FROM soa_entries e
                    JOIN controls c ON c.id = e.control_id
               LEFT JOIN users u ON u.id = e.owner_user_id
@@ -213,6 +222,10 @@ return [
             'evidence' => $linked,
             'other'    => $otherEvidence,
             'risks'    => Riskops::linksFor((int) $c['id']),
+            'irisks'   => \Beyan\Risks::forControl((int) $c['id']),
+            'fwreqs'   => \Beyan\Frameworks::forControl((int) $c['id']),
+            'incs'     => Db::all("SELECT i.code, i.title, i.severity, i.status FROM incident_controls ic JOIN incidents i ON i.id = ic.incident_id
+                                    WHERE ic.control_id = ? ORDER BY i.detected_at DESC LIMIT 10", [$c['id']]),
             'users'    => Db::all("SELECT id, name FROM users WHERE is_active = 1 ORDER BY name"),
             'riskops'  => Riskops::enabled(),
             'plan'     => \Beyan\ControlTests::plan((int) $c['id']),
@@ -337,6 +350,7 @@ return [
         $v = $version($no);
         $guard(static function () use ($v, $u) {
             Soa::submit($v, (int) $u['id']);
+            \Beyan\Notify::safely(static fn () => \Beyan\Notify::soaSubmitted((int) $v['version_no'], (int) $u['id']));
             flash('ok', "v{$v['version_no']} onaya sunuldu.");
         }, '/soa');
     }],
@@ -487,7 +501,8 @@ return [
         Auth::require('admin');
         return View::render('users', [
             'title' => 'Kullanıcılar',
-            'users' => Db::all('SELECT id, email, name, role, is_active, last_login_at FROM users ORDER BY name'),
+            'users' => Db::all('SELECT id, email, name, role, is_active, last_login_at, auth_source FROM users ORDER BY name'),
+            'ldap'  => \Beyan\Ldap::enabled(),
         ]);
     }],
 
@@ -526,8 +541,14 @@ return [
             if (!isset(ROLES[$role])) {
                 throw new \DomainException('Geçersiz rol.');
             }
+            if ($target['auth_source'] === 'ldap' && $role !== $target['role']) {
+                throw new \DomainException('Dizin hesabının rolü dizin gruplarından gelir; rolü grup üyeliğiyle değiştirin.');
+            }
             Db::exec('UPDATE users SET role = ?, is_active = ? WHERE id = ?', [$role, $active, $target['id']]);
             $pass = (string) ($_POST['password'] ?? '');
+            if ($pass !== '' && $target['auth_source'] === 'ldap') {
+                throw new \DomainException('Dizin hesabının parolası dizinde değiştirilir.');
+            }
             if ($pass !== '') {
                 if (mb_strlen($pass) < 12) {
                     throw new \DomainException('Parola en az 12 karakter olmalı.');
@@ -556,9 +577,18 @@ return [
                 throw new \DomainException('Kurum adı boş olamaz; uyarı süresi 0–365 gün olmalı.');
             }
             $twofa = post('require_2fa') === '1' ? '1' : '0';
-            Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?), (?, ?), (?, ?)',
-                ['org_name', $org, 'evidence_warn_days', $days, 'require_2fa', $twofa]);
-            Audit::log('settings.update', 'settings', null, ['org_name' => $org, 'evidence_warn_days' => $days, 'require_2fa' => $twofa]);
+            $appetite = post('risk_appetite');
+            $target = post('training_target');
+            if (!ctype_digit($appetite) || (int) $appetite < 1 || (int) $appetite > 25) {
+                throw new \DomainException('Risk iştahı 1–25 arasında bir puan olmalı.');
+            }
+            if (!ctype_digit($target) || (int) $target > 100) {
+                throw new \DomainException('Eğitim hedefi 0–100 arasında olmalı.');
+            }
+            Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)',
+                ['org_name', $org, 'evidence_warn_days', $days, 'require_2fa', $twofa, 'risk_appetite', $appetite, 'training_target', $target]);
+            Audit::log('settings.update', 'settings', null, ['org_name' => $org, 'evidence_warn_days' => $days, 'require_2fa' => $twofa,
+                'risk_appetite' => $appetite, 'training_target' => $target]);
             flash('ok', 'Ayarlar kaydedildi.');
         }, '/settings');
     }],
