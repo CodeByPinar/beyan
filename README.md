@@ -596,21 +596,381 @@ unzip beyan-denetci-paketi-*.zip -d paket && cd paket && sha256sum -c SHA256SUMS
 
 ## REST API (salt okunur)
 
-**Ayarlar → API anahtarları** sayfasından anahtar üretilir. Anahtar `byn_` ile başlar ve yalnızca bir kez gösterilir; Beyan yalnızca SHA-256 özetini saklar.
+Beyan, panelde görünen verinin çoğunu salt okunur bir JSON API ile dışarı verir: CI hattında hazırlık skoruna göre kapı koymak, SIEM ya da BT varlık yönetimine envanter aktarmak, KVKK bildirim sürelerini başka bir panoda izlemek ve RiskOps gibi araçlarla risk–kontrol bağını kurmak için. API yalnızca `GET` kabul eder; Beyan'da hiçbir kaydı değiştiremez.
+
+- [Anahtar üretme](#anahtar-üretme)
+- [Uç noktalar](#uç-noktalar)
+- [Hatalar](#hatalar)
+- [curl, PowerShell ve Python ile çağırma](#curl-powershell-ve-python-ile-çağırma)
+- [Örnek yanıtlar](#örnek-yanıtlar)
+- [Kullanım tarifleri](#kullanım-tarifleri)
+
+### Anahtar üretme
+
+1. Yönetici hesabıyla **Ayarlar → API anahtarları** sayfasını açın.
+2. Anahtara nerede kullanılacağını anlatan bir ad verin (`ci-hazirlik-kapisi`, `siem-envanter` gibi) ve **Anahtar üret**'e basın.
+3. `byn_` ile başlayan 52 karakterlik anahtar **yalnızca bir kez** gösterilir; hemen bir parola kasasına ya da CI gizli değişkenine kaydedin. Beyan veritabanında yalnızca SHA-256 özetini ve ilk 8 karakterini tutar.
+4. Aynı sayfada her anahtarın son kullanım zamanı görünür. Kullanılmayan ya da sızdığından şüphelenilen anahtarı **İptal et** ile kapatın; iptal anında geçerlidir.
+
+Anahtar oluşturma ve iptal işlemleri **Denetim izi** sayfasına `api.token_create` / `api.token_revoke` olarak yazılır. Her entegrasyon için ayrı anahtar açmak, sızıntıda yalnızca o anahtarı iptal edebilmenizi sağlar.
+
+Aşağıdaki örneklerde anahtar ortam değişkeninden okunur:
 
 ```bash
-curl -H "Authorization: Bearer byn_…" https://beyan.kurum.local/api/v1/readiness
+export BEYAN_URL=https://beyan.kurum.local
+export BEYAN_TOKEN=byn_…        # kabuk geçmişine düşmemesi için `read -s BEYAN_TOKEN` da kullanılabilir
 ```
 
-| Uç nokta | Yanıt |
-|---|---|
-| `GET /api/v1/soa` | Yürürlükteki SoA kayıtları ve onay özeti |
-| `GET /api/v1/readiness` | Hazırlık skoru, bileşenler, cezalar, engelleyiciler |
-| `GET /api/v1/actions?status=open` | Aksiyonlar (`active` varsayılan) |
-| `GET /api/v1/risks` | İç risk kaydı: doğal/kalan puan, durum, sahip |
-| `GET /api/v1/risks/{RISK-…\|RSK-…}/controls` | Bir riske bağlı kontroller ve SoA durumları (RiskOps ya da iç kayıt) |
-| `GET /api/v1/assets` · `/suppliers` · `/incidents` | Varlık envanteri, tedarikçiler, olaylar |
-| `GET /api/v1/compliance/{KOD}` | Bir mevzuat çerçevesinin gereksinim bazında kapsaması |
+### Uç noktalar
+
+Tüm yanıtlar `application/json; charset=utf-8`, `Cache-Control: no-store` ile döner. Tarihler `YYYY-MM-DD`, zaman damgaları Europe/Istanbul saatiyle `YYYY-MM-DD HH:MM:SS` biçimindedir.
+
+| Uç nokta | Yanıt | `status` filtresi |
+|---|---|---|
+| `GET /api/v1/readiness` | Hazırlık skoru (0–100), not, 8 bileşen, cezalar, engelleyiciler | — |
+| `GET /api/v1/soa` | Onaylı son SoA sürümü: sürüm no, onay zamanı, içerik SHA-256, 93 kontrol | — |
+| `GET /api/v1/actions` | Aksiyonlar: kaynak, öncelik, kontrol/madde, sahip, termin, gecikme | `active` (varsayılan: açık + sürüyor + tamamlandı), `open`, `in_progress`, `done`, `verified`, `cancelled`, `all` |
+| `GET /api/v1/risks` | Risk iştahı ve risk kaydı: olasılık, etki, doğal/kalan puan, işleme, varlıklar | `active` (varsayılan: kapalı olmayanlar), `open`, `treating`, `accepted`, `closed`, `all` |
+| `GET /api/v1/risks/{kod}/controls` | Riske bağlı Ek A kontrolleri ve SoA durumları. Kod iç kayıttan (`RSK-…`) ya da RiskOps'tan (`RISK-…`) olabilir | — |
+| `GET /api/v1/assets` | Varlık envanteri: tür, sınıf, GBE (C-I-A) puanları, kritiklik, kişisel veri, açık risk sayısı | `active` (varsayılan), `retired`, `all` |
+| `GET /api/v1/suppliers` | Tedarikçiler: kategori, kritiklik, veri erişimi, son değerlendirme, eksik sözleşme maddeleri | `current` (varsayılan: sonlandırılmamış), `candidate`, `active`, `suspended`, `terminated`, `all` |
+| `GET /api/v1/incidents` | Olaylar: kategori, önem, tespit zamanı, KVKK ihlali, Kurul bildirim son zamanı | `open` (varsayılan: kapanmamış), `new`, `triage`, `contained`, `resolved`, `closed`, `all` |
+| `GET /api/v1/compliance/{KOD}` | Bir mevzuat çerçevesinin özeti ve gereksinim bazında kapsaması. Kodlar: `BIG-REHBER`, `KVKK-TIT`, `NIST-CSF-2` | — |
+
+### Hatalar
+
+| HTTP | Gövde | Ne zaman |
+|---|---|---|
+| `401` | `{"error": "unauthorized", "message": "Authorization: Bearer <anahtar> gerekli."}` | Başlık yok ya da biçim yanlış (`Bearer byn_` + 48 onaltılık karakter beklenir) |
+| `401` | `{"error": "unauthorized", "message": "Geçersiz ya da iptal edilmiş anahtar."}` | Anahtar bilinmiyor ya da iptal edilmiş |
+| `404` | `{"error": "not_found"}` | Tanımsız mevzuat çerçevesi kodu |
+| `404` | Uygulamanın HTML 404 sayfası | Tanımsız yol ya da desene uymayan risk kodu |
+
+Anahtar URL'de (`?token=`) kabul edilmez; yalnızca `Authorization` başlığıyla gönderilir, böylece Nginx erişim günlüklerine düşmez.
+
+### curl, PowerShell ve Python ile çağırma
+
+**curl**
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/readiness"
+
+# Filtre: yalnızca karar bekleyen riskler
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/risks?status=open"
+
+# Kurum içi CA ile imzalı sertifika: CA dosyasını gösterin (-k kullanmayın)
+curl -fsS --cacert /etc/ssl/certs/kurum-ca.pem -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/soa"
+```
+
+**PowerShell**
+
+```powershell
+$h = @{ Authorization = "Bearer $env:BEYAN_TOKEN" }
+$r = Invoke-RestMethod -Uri "$env:BEYAN_URL/api/v1/readiness" -Headers $h
+"Hazırlık: $($r.score) ($($r.grade))"
+$r.blockers | ForEach-Object { " - $_" }
+
+# Geciken aksiyonlar tablo olarak
+Invoke-RestMethod "$env:BEYAN_URL/api/v1/actions?status=open" -Headers $h |
+  Where-Object overdue | Format-Table code, title, owner, due_date
+```
+
+**Python** (`requests`)
+
+```python
+import os, requests
+
+s = requests.Session()
+s.headers["Authorization"] = f"Bearer {os.environ['BEYAN_TOKEN']}"
+base = os.environ["BEYAN_URL"] + "/api/v1"
+
+r = s.get(f"{base}/readiness", timeout=10)
+r.raise_for_status()
+data = r.json()
+print(data["score"], data["grade"])
+for name, part in data["parts"].items():
+    print(f"  {part['label']:<24} %{part['pct']:>3}  {part['detail']}")
+```
+
+### Örnek yanıtlar
+
+Aşağıdaki yanıtlar demo verisinden (`install.sh --demo`) alınmış, uzun diziler kısaltılmıştır.
+
+<details>
+<summary><code>GET /api/v1/readiness</code></summary>
+
+```json
+{
+    "score": 54,
+    "grade": "Eksikler var",
+    "parts": {
+        "annex":     { "label": "Ek A kontrolleri", "pct": 94, "detail": "75 uygulandı, 6 kısmen / 83 uygulanabilir" },
+        "clauses":   { "label": "4–10. maddeler", "pct": 90, "detail": "21 karşılandı, 3 kısmen / 25" },
+        "tests":     { "label": "Kontrol testleri", "pct": 30, "detail": "5 test planı, 2 gecikmiş ya da hiç test edilmemiş" },
+        "actions":   { "label": "Aksiyon takibi", "pct": 83, "detail": "6 açık aksiyonun 1 tanesi gecikmiş" },
+        "documents": { "label": "Dokümanlar", "pct": 67, "detail": "4 güncel / 6 doküman" },
+        "risks":     { "label": "Risk işleme", "pct": 50, "detail": "6 risk: 2 kabul edildi, 1 planında, 1 gecikmiş, 2 karar bekliyor" },
+        "people":    { "label": "Eğitim ve farkındalık", "pct": 54, "detail": "eğitim uyumu %66, politika onayı %42" },
+        "suppliers": { "label": "Tedarikçiler", "pct": 67, "detail": "3 etkin tedarikçi, 1 tanesinde eksik" }
+    },
+    "penalties": [
+        { "label": "1 açık büyük uygunsuzluk", "points": 10 },
+        { "label": "2 kritik tutarsızlık", "points": 10 }
+    ],
+    "blockers": [
+        "1 büyük uygunsuzluk açık (10.2).",
+        "Madde 6.3 Değişikliklerin planlanması karşılanmamış.",
+        "Risk iştahını aşan 1 risk için işleme kararı verilmemiş (6.1.3)."
+    ]
+}
+```
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/soa</code></summary>
+
+```json
+{
+    "version": 1,
+    "approved_at": "2026-12-03 12:08:24",
+    "sha256": "768c187a6dc6658a28cc0ed5fea42891e560ae0d02500982799e9014c0058825",
+    "entries": [
+        { "control": "5.1", "title": "Bilgi güvenliği politikaları", "applicable": true, "impl_status": "implemented", "owner": "Deniz Yılmaz", "target_date": null },
+        { "control": "5.7", "title": "Tehdit istihbaratı", "applicable": true, "impl_status": "partial", "owner": "Zeynep Arslan", "target_date": "2027-02-07" },
+        "… 93 kontrol"
+    ]
+}
+```
+
+`impl_status`: `implemented`, `partial`, `not_started` ya da uygulanamaz kontrollerde `null`. Onaylı sürüm yoksa `{"version": null, "entries": []}` döner.
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/risks</code></summary>
+
+```json
+{
+    "appetite": 9,
+    "risks": [
+        {
+            "code": "RSK-2026-0001",
+            "title": "Fidye yazılımı ile WMS verisinin şifrelenmesi",
+            "owner": "Mehmet Demir",
+            "status": "treating",
+            "consequence": "availability",
+            "likelihood": 4,
+            "impact": 5,
+            "inherent": 20,
+            "treatment": "reduce",
+            "residual": 8,
+            "target_date": "2027-01-17",
+            "next_review": "2027-12-03",
+            "controls": 3,
+            "assets": ["VRL-2026-0001", "VRL-2026-0004"]
+        }
+    ]
+}
+```
+
+`treatment`: `reduce`, `accept`, `transfer`, `avoid` ya da karar verilmemişse `null`. `residual` işleme kararı verilene kadar `null` kalır.
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/risks/RSK-2026-0001/controls</code></summary>
+
+```json
+{
+    "risk": "RSK-2026-0001",
+    "controls": [
+        { "code": "8.7",  "title": "Kötü amaçlı yazılımlara karşı koruma", "applicable": 1, "impl_status": "implemented" },
+        { "code": "8.13", "title": "Bilgi yedekleme", "applicable": 1, "impl_status": "implemented" },
+        { "code": "8.20", "title": "Ağ güvenliği", "applicable": 1, "impl_status": "implemented" }
+    ]
+}
+```
+
+Bu uç noktada `applicable` çalışma sürümündeki SoA'dan `1` / `0` olarak gelir; kontrol SoA'da henüz değerlendirilmemişse `applicable` ve `impl_status` `null` olur. Bağlı kontrol yoksa `controls` boş dizidir.
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/incidents</code></summary>
+
+```json
+[
+    {
+        "code": "OLY-2026-0001",
+        "title": "Sürücü uygulamasında yanlış yapılandırılmış paylaşım bağlantısı",
+        "category": "misconfiguration",
+        "severity": "high",
+        "status": "contained",
+        "detected_at": "2026-12-02 06:08:00",
+        "personal_data_breach": true,
+        "notify_deadline": "2026-12-05 06:08:00",
+        "authority_notified_at": null
+    }
+]
+```
+
+`notify_deadline` kişisel veri ihlallerinde tespitten 72 saat sonrasıdır; Kurul'a bildirim kaydedilince `authority_notified_at` dolar.
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/suppliers</code></summary>
+
+```json
+[
+    {
+        "code": "TED-2026-0002",
+        "name": "Filo Telematik Ltd.",
+        "category": "software",
+        "criticality": "high",
+        "data_access": "personal",
+        "status": "active",
+        "last_score": 77,
+        "last_result": "conditional",
+        "next_review": "2026-10-29",
+        "review_due": true,
+        "missing_clauses": ["cl_sla"]
+    }
+]
+```
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/assets</code></summary>
+
+```json
+[
+    {
+        "code": "VRL-2026-0002",
+        "name": "Sürücü ve alıcı kişisel verileri",
+        "type": "information",
+        "owner": "Deniz Yılmaz",
+        "classification": "restricted",
+        "cia": [3, 2, 2],
+        "criticality": 3,
+        "personal_data": true,
+        "status": "active",
+        "open_risks": 2
+    }
+]
+```
+
+`cia` sırasıyla gizlilik, bütünlük, erişilebilirlik puanıdır (1–3).
+
+</details>
+
+<details>
+<summary><code>GET /api/v1/compliance/KVKK-TIT</code></summary>
+
+```json
+{
+    "framework": {
+        "code": "KVKK-TIT",
+        "name": "KVKK teknik ve idari tedbirler",
+        "issuer": "Kişisel Verileri Koruma Kurumu",
+        "version": "Kişisel Veri Güvenliği Rehberi esas alınarak"
+    },
+    "summary": { "met": 24, "partial": 5, "gap": 2, "unmapped": 0, "na": 0, "total": 31, "pct": 87, "conflicts": 4 },
+    "requirements": [
+        {
+            "ref": "İ-05",
+            "group": "İdari tedbirler",
+            "title": "Çalışanlara eğitim ve farkındalık çalışmaları",
+            "state": "partial",
+            "pct": 83,
+            "controls": ["6.3"],
+            "clauses": ["7.2", "7.3"],
+            "conflicts": []
+        }
+    ]
+}
+```
+
+`state`: `met`, `partial`, `gap`, `unmapped`, `na`. `conflicts`, gereksinimin dayandığı ama SoA'da hariç tutulmuş kontrolleri listeler.
+
+</details>
+
+### Kullanım tarifleri
+
+**CI'da hazırlık kapısı.** Belgelendirme denetiminden önceki sürümlerde skor eşiğin altındaysa ya da engelleyici varsa hattı durdurun:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+r=$(curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/readiness")
+score=$(jq -r .score <<<"$r")
+echo "BGYS hazırlık skoru: $score"
+jq -r '.blockers[] | "::warning::" + .' <<<"$r"
+if (( score < 80 )) || [[ $(jq '.blockers | length' <<<"$r") -gt 0 ]]; then
+  echo "::error::Hazırlık skoru 80'in altında ya da engelleyici var"; exit 1
+fi
+```
+
+GitHub Actions'ta `BEYAN_URL` ve `BEYAN_TOKEN` değerlerini depo gizli değişkeni olarak tanımlayın; çalıştırıcının Beyan sunucusuna ağ erişimi olmalıdır (genellikle kurum içi, kendi barındırdığınız bir runner).
+
+**Süresi yaklaşan KVKK bildirimleri.** Kurul'a henüz bildirilmemiş kişisel veri ihlallerini kalan süreyle listeler; izleme sistemine ya da bir sohbet kanalına bağlanabilir:
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/incidents" | jq -r '
+  .[] | select(.personal_data_breach and .authority_notified_at == null)
+      | "\(.code)\tson: \(.notify_deadline)\t\(.title)"'
+```
+
+**Risk kaydını CSV olarak dışa aktarma** (Excel, Power BI vb. için):
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/risks?status=all" | jq -r '
+  ["kod","başlık","sahip","durum","olasılık","etki","doğal","işleme","kalan","termin"],
+  (.risks[] | [.code,.title,.owner,.status,.likelihood,.impact,.inherent,.treatment,.residual,.target_date])
+  | @csv' > riskler.csv
+```
+
+**İştahı aşan, kararı verilmemiş riskler** (Python):
+
+```python
+d = s.get(f"{base}/risks", params={"status": "open"}, timeout=10).json()
+for r in d["risks"]:
+    if r["inherent"] > d["appetite"] and r["treatment"] is None:
+        print(f"{r['code']}  {r['inherent']:>2} puan  {r['owner']:<15} {r['title']}")
+```
+
+**SoA bütünlüğünü doğrulama.** Denetçiye verilen SoA'nın, sistemdeki onaylı sürümle aynı olduğunu `sha256` alanıyla karşılaştırın. Aynı özet denetçi paketinde `manifest.json` içindeki `content_sha256` alanında ve `SHA256SUMS` dosyasında `01-soa/soa-v….json` satırında da görünür:
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/soa" | jq -r '"Sürüm \(.version)  \(.approved_at)  \(.sha256)"'
+```
+
+**SIEM / CMDB'ye envanter aktarımı.** Kişisel veri içeren ve kritikliği en yüksek varlıkları düzenli olarak çekip etiketleyin:
+
+```powershell
+Invoke-RestMethod "$env:BEYAN_URL/api/v1/assets" -Headers $h |
+  Where-Object { $_.personal_data -and $_.criticality -eq 3 } |
+  Select-Object code, name, type, owner, classification, @{n='CIA';e={$_.cia -join '-'}} |
+  Export-Csv kritik-varliklar.csv -NoTypeInformation -Encoding UTF8
+```
+
+**RiskOps'tan kontrol durumunu sorma.** RiskOps'taki bir riskin (`RISK-…`) hangi Ek A kontrolleriyle azaltıldığını ve bu kontrollerin SoA'da ne durumda olduğunu getirir. Ayrıntı için [RiskOps bağlantısı](#riskops-bağlantısı):
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/risks/RISK-2026-0007/controls" \
+  | jq -r '.controls[] | "\(.code)\t\(.impl_status // "değerlendirilmedi")\t\(.title)"'
+```
+
+**Mevzuat açıklarını raporlama.** Bir çerçevede karşılanmayan ya da çelişkili gereksinimler:
+
+```bash
+curl -fsS -H "Authorization: Bearer $BEYAN_TOKEN" "$BEYAN_URL/api/v1/compliance/KVKK-TIT" | jq -r '
+  "Kapsama: %\(.summary.pct)",
+  (.requirements[] | select(.state == "gap" or (.conflicts | length) > 0)
+     | "\(.ref)\t\(.state)\t\(.title)")'
+```
 
 ## İki aşamalı doğrulama
 
