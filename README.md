@@ -1,4 +1,25 @@
+<div align="center">
+
 # Beyan
+
+**ISO/IEC 27001:2022 Bilgi Güvenliği Yönetim Sistemi (BGYS) uyum platformu**
+
+SoA · Risk · Varlık · Tedarikçi · Olay · Eğitim · Mevzuat eşleme · Denetçi paketi
+
+[![CI](https://github.com/CodeByPinar/beyan/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeByPinar/beyan/actions/workflows/ci.yml) ![Sürüm](https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.3.0-3650d0) ![PHP](https://img.shields.io/badge/PHP-8.3-777bb4?logo=php&logoColor=white) ![MariaDB](https://img.shields.io/badge/MariaDB-10.11-003545?logo=mariadb&logoColor=white) ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04_LTS-e95420?logo=ubuntu&logoColor=white) [![Lisans](https://img.shields.io/badge/lisans-MIT-15803d)](LICENSE)
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panel-dark.png">
+  <img src="docs/screenshots/panel-light.png" alt="Beyan paneli: denetime hazırlık skoru, engelleyiciler, BGYS durumu, risk ısı haritası">
+</picture>
+
+<sub>Panel: denetime hazırlık skoru, belgelendirmeyi durduracak eksikler, risk ısı haritası ve operasyon özeti. Görüntüler GitHub temanıza göre açık ya da koyu gelir.</sub>
+
+</div>
+
+<br>
 
 **ISO/IEC 27001:2022 BGYS uyum platformu.** Merkezinde Uygulanabilirlik Bildirgesi (SoA) var: 93 Ek A kontrolü için karar, gerekçe, uygulama durumu, sorumlu ve kanıt; sürümlü, onaylı ve **onaydan sonra değiştirilemeyen**. Etrafında belgelendirme denetiminin sorduğu her şey: 4–10. maddeler, **risk değerlendirmesi ve işleme**, **varlık envanteri**, **tedarikçi güvenliği**, **olay kaydı (KVKK 72 saat sayacıyla)**, **eğitim ve politika onayları**, kontrol etkinlik testleri, iç denetim ve bulgular, düzeltici faaliyetler, doküman kaydı, yönetimin gözden geçirmesi, **BİG Rehberi / KVKK / NIST CSF 2.0 eşlemesi**, **denetçi paketi (ZIP)** ve **denetime hazırlık skoru**. E-posta bildirimleri ve LDAP/Active Directory girişi yerleşiktir.
 
@@ -58,6 +79,111 @@ PHP 8.3 + MariaDB ile yazıldı; framework, Composer bağımlılığı ya da CDN
 | Tedarikçiler | 5 | Etkin tedarikçilerde güncel değerlendirme ve eksiksiz sözleşme maddeleri |
 
 Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsızlık −5 (en çok −20). Ayrıca 1. aşama denetimini doğrudan durduracak **engelleyiciler** listelenir: onaylı SoA yok, son 12 ayda iç denetim ya da yönetim gözden geçirmesi yok, açık büyük uygunsuzluk, karşılanmamış madde, yürürlükte politika yok, risk değerlendirmesi yok, iştahı aşıp kararı verilmemiş ya da planı gecikmiş risk, 72 saati geçmiş bildirilmemiş kişisel veri ihlali.
+
+---
+
+## Ekran görüntüleri
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/riskler-dark.png">
+  <img src="docs/screenshots/riskler-light.png" alt="Risk kaydı ve ısı haritası">
+</picture>
+
+**Risk kaydı ve ısı haritası**<br>
+<sub>5×5 olasılık × etki, doğal ve kalan risk görünümü, risk iştahının üzerindeki hücreler kalın çerçeveli.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/risk-dark.png">
+  <img src="docs/screenshots/risk-light.png" alt="Risk ayrıntısı">
+</picture>
+
+**Risk ayrıntısı**<br>
+<sub>İşleme kararı, azaltan Ek A kontrolleri ve SoA'daki ilerlemesi, kabul akışı ve değiştirilemez geçmiş.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/olay-dark.png">
+  <img src="docs/screenshots/olay-light.png" alt="Olay kaydı ve KVKK sayacı">
+</picture>
+
+**Olay kaydı ve KVKK sayacı**<br>
+<sub>Kişisel veri ihlalinde Kurul bildirimine kalan süre, etkilenen varlık ve kontroller, zaman çizelgesi.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tedarikci-dark.png">
+  <img src="docs/screenshots/tedarikci-light.png" alt="Tedarikçi güvenliği">
+</picture>
+
+**Tedarikçi güvenliği**<br>
+<sub>Profile göre zorunlu sözleşme maddeleri, eksikler, değerlendirme takvimi ve bağlı olaylar.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/egitim-dark.png">
+  <img src="docs/screenshots/egitim-light.png" alt="Eğitim matrisi">
+</picture>
+
+**Eğitim matrisi**<br>
+<sub>Departman bazında uyum, personel × eğitim hücreleri, politika onay oranı ve hedefe uzaklık.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mevzuat-dark.png">
+  <img src="docs/screenshots/mevzuat-light.png" alt="Mevzuat eşleme: KVKK">
+</picture>
+
+**Mevzuat eşleme: KVKK**<br>
+<sub>Gereksinim bazında kapsama SoA'dan hesaplanır; hariç tutulan kontrole dayananlar çelişki olarak işaretlenir.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/kontrol-dark.png">
+  <img src="docs/screenshots/kontrol-light.png" alt="Ek A kontrolü">
+</picture>
+
+**Ek A kontrolü**<br>
+<sub>SoA kaydı, bu kontrolle azaltılan riskler, bağlı BİG/KVKK/NIST gereksinimleri ve kanıtlar tek sayfada.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/denetci-paketi-dark.png">
+  <img src="docs/screenshots/denetci-paketi-light.png" alt="Denetçi paketi">
+</picture>
+
+**Denetçi paketi**<br>
+<sub>Tek tıkla ZIP: SoA, kayıtlar, eğitim, mevzuat, kanıt ve denetim izi; her paketin SHA-256 özeti kayıtlı.</sub>
+
+</td>
+</tr>
+</table>
+
+<sub>Görüntüler demo verisiyle (hayali "Örnek Lojistik A.Ş.") alınmıştır: <code>sudo ./deploy/install.sh --demo</code>.</sub>
 
 ---
 

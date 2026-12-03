@@ -16,7 +16,7 @@ $view = $f['view'] === 'residual' ? 'residual' : 'inherent';
   </div>
 </div>
 
-<section class="kpis">
+<section class="kpis five">
   <a class="kpi" href="/risks?status=active"><span class="kpi-label">Aktif risk</span><span class="kpi-value"><?= (int) ($stats['total'] ?? 0) ?></span></a>
   <a class="kpi <?= (int) ($stats['open_n'] ?? 0) ? 'kpi-warn' : '' ?>" href="/risks?status=open"><span class="kpi-label">Karar bekleyen</span><span class="kpi-value"><?= (int) ($stats['open_n'] ?? 0) ?></span></a>
   <a class="kpi <?= (int) ($stats['over_n'] ?? 0) ? 'kpi-crit' : '' ?>" href="/risks?status=active&amp;over=1"><span class="kpi-label">İştah üstü</span><span class="kpi-value"><?= (int) ($stats['over_n'] ?? 0) ?></span></a>

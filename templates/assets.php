@@ -14,7 +14,7 @@ $qs = static fn (array $over): string => '/inventory?' . http_build_query(array_
   </div>
 </div>
 
-<section class="kpis">
+<section class="kpis five">
   <a class="kpi" href="/inventory"><span class="kpi-label">Kullanımda</span><span class="kpi-value"><?= (int) ($stats['total'] ?? 0) ?></span></a>
   <span class="kpi"><span class="kpi-label">Yüksek kritik</span><span class="kpi-value"><?= (int) ($stats['critical_n'] ?? 0) ?></span></span>
   <a class="kpi" href="/inventory?pd=1"><span class="kpi-label">Kişisel veri içeren</span><span class="kpi-value"><?= (int) ($stats['pd_n'] ?? 0) ?></span></a>

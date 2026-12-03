@@ -14,7 +14,7 @@ $tabs = ['open' => 'Açık', 'new' => 'Yeni', 'triage' => 'Ön değerlendirme', 
   </div>
 </div>
 
-<section class="kpis">
+<section class="kpis five">
   <a class="kpi" href="/incidents?status=open"><span class="kpi-label">Açık olay</span><span class="kpi-value"><?= (int) ($stats['open_n'] ?? 0) ?></span></a>
   <a class="kpi <?= (int) ($stats['severe_n'] ?? 0) ? 'kpi-crit' : '' ?>" href="/incidents?status=open&amp;severity=critical"><span class="kpi-label">Yüksek/kritik açık</span><span class="kpi-value"><?= (int) ($stats['severe_n'] ?? 0) ?></span></a>
   <a class="kpi <?= (int) ($stats['kvkk_late_n'] ?? 0) ? 'kpi-crit' : ((int) ($stats['kvkk_pending_n'] ?? 0) ? 'kpi-warn' : '') ?>" href="/incidents?status=all&amp;pdb=1"><span class="kpi-label">KVKK bildirimi bekleyen</span><span class="kpi-value"><?= (int) ($stats['kvkk_pending_n'] ?? 0) ?></span>

@@ -61,4 +61,4 @@ jobs:
           php -m | grep -qx zip && php -m | grep -qx ldap
           sudo systemctl list-timers 'beyan-*' --no-pager
           sudo systemctl start beyan-backup.service
-          sudo ls /var/backups/beyan/*/SHA256SUMS
+          sudo sh -c 'ls /var/backups/beyan/*/SHA256SUMS'

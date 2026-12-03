@@ -15,7 +15,7 @@ $tabs = ['current' => 'Güncel', 'active' => 'Etkin', 'candidate' => 'Aday', 'su
   </div>
 </div>
 
-<section class="kpis">
+<section class="kpis five">
   <a class="kpi" href="/suppliers?status=active"><span class="kpi-label">Etkin</span><span class="kpi-value"><?= (int) ($stats['active_n'] ?? 0) ?></span></a>
   <a class="kpi" href="/suppliers?status=active&amp;crit=critical"><span class="kpi-label">Yüksek/kritik</span><span class="kpi-value"><?= (int) ($stats['critical_n'] ?? 0) ?></span></a>
   <a class="kpi <?= (int) ($stats['candidate_n'] ?? 0) ? 'kpi-warn' : '' ?>" href="/suppliers?status=candidate"><span class="kpi-label">Değerlendirme bekleyen aday</span><span class="kpi-value"><?= (int) ($stats['candidate_n'] ?? 0) ?></span></a>
