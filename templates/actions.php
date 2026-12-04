@@ -7,7 +7,7 @@ $tabs = ['active' => 'Aktif', 'open' => 'Açık', 'in_progress' => 'Devam ediyor
 <div class="page-head">
   <div>
     <h1>Aksiyonlar</h1>
-    <p class="muted">Düzeltici faaliyetler ve iyileştirme işleri (ISO 27001 10.1–10.2). Kapanış için etkinlik doğrulaması gerekir.</p>
+    <p class="muted">Bulunan sorunları düzeltmek ve iyileştirmek için yapılacak işler (ISO 27001 10.1–10.2). İş, işe yaradığı doğrulanınca kapanır.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/actions.csv?status=<?= e($f['status']) ?>">CSV indir</a>

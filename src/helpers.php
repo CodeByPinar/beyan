@@ -114,9 +114,13 @@ function fmt_bytes(int $b): string
     };
 }
 
-function setting(string $key, string $default = ''): string
+function setting(string $key, string $default = '', bool $reset = false): string
 {
     static $cache = null;
+    if ($reset) {
+        $cache = null;
+        return '';
+    }
     if ($cache === null) {
         $cache = [];
         foreach (Beyan\Db::all('SELECT k, v FROM settings') as $row) {
@@ -124,6 +128,12 @@ function setting(string $key, string $default = ''): string
         }
     }
     return $cache[$key] ?? $default;
+}
+
+/** Ayarlar değiştikten sonra önbelleği boşaltır. */
+function settings_reset(): void
+{
+    setting('', '', true);
 }
 
 /**

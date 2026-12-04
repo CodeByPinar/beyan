@@ -6,7 +6,7 @@ $qs = static fn (array $over): string => '/inventory?' . http_build_query(array_
 <div class="page-head">
   <div>
     <h1>Varlık envanteri</h1>
-    <p class="muted">Bilgi ve ilişkili varlıklar, sahipleri ve sınıflandırması (Ek A 5.9–5.13). Kritiklik = en yüksek G/B/E değeri.</p>
+    <p class="muted">Korunması gereken her şey: bilgiler, yazılımlar, cihazlar, hizmetler, binalar (Ek A 5.9–5.13). Kritiklik; gizlilik, bütünlük ve erişilebilirlik değerlerinin en yükseğidir.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/inventory.csv">CSV indir</a>

@@ -7,7 +7,7 @@ $tabs = ['current' => 'Güncel', 'active' => 'Etkin', 'candidate' => 'Aday', 'su
 <div class="page-head">
   <div>
     <h1>Tedarikçiler</h1>
-    <p class="muted">Tedarikçi ilişkilerinde bilgi güvenliği (Ek A 5.19–5.23): risk temelli değerlendirme, sözleşme maddeleri, izleme ve çıkış.</p>
+    <p class="muted">Hizmet aldığınız ve bilgilerinize erişen firmalar (Ek A 5.19–5.23). Ne kadar kritik olduklarına göre değerlendirilir; sözleşmedeki güvenlik maddeleri ve değerlendirme tarihleri izlenir.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/suppliers.csv">CSV indir</a>

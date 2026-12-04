@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>Yönetimin gözden geçirmesi</h1>
-    <p class="muted">ISO 27001 9.3: üst yönetim BGYS'yi planlı aralıklarla gözden geçirir. 9.3.2'deki yedi girdi ve kararlar kayıt altına alınır.</p>
+    <p class="muted">Üst yönetimin bilgi güvenliğini düzenli olarak gözden geçirdiği toplantılar (ISO 27001 9.3). Standardın istediği yedi konu ve alınan kararlar kaydedilir.</p>
   </div>
 </div>
 

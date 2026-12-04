@@ -1,5 +1,5 @@
 <div class="page-head"><div><h1>Kullanıcılar</h1>
-<p class="muted">Onaylayıcı, kendi onaya sunduğu sürümü onaylayamaz (görevler ayrılığı).<?= $ldap ? ' Dizin girişi açık: dizin hesapları ilk girişte oluşur, rolleri grup üyeliğinden eşitlenir. Yerel yönetici hesabını acil durum (cam kırma) için koruyun.' : '' ?></p></div></div>
+<p class="muted">Bir sürümü onaya sunan kişi onu onaylayamaz; bu yüzden en az iki kişi gerekir (görevler ayrılığı).<?= $ldap ? ' Dizin girişi açık: dizin hesapları ilk girişte oluşur, rolleri grup üyeliğinden eşitlenir. Yerel yönetici hesabını acil durum (cam kırma) için koruyun.' : '' ?></p></div></div>
 
 <section class="card">
   <table class="list">

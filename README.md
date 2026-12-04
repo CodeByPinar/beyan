@@ -183,6 +183,75 @@ Ceza: açık her büyük uygunsuzluk −10 (en çok −30), her kritik tutarsız
 </tr>
 </table>
 
+### Adım adım formlar
+
+Uzun formlar kısa adımlara bölünmüştür; her adımda yalnızca o adımın soruları görünür, son adımda girilenlerin özeti gelir. Seçenekler kısa açıklamalı kartlardır. JavaScript kapalıysa form tek sayfa olarak çalışır.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/kurulum-dark.png">
+  <img src="docs/screenshots/kurulum-light.png" alt="Kurulum sihirbazı">
+</picture>
+
+**Kurulum sihirbazı**<br>
+<sub>İlk girişte: kurum adı, risk iştahı (Temkinli / Dengeli / Esnek ya da özel), takip süreleri ve iki adımlı doğrulama.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/risk-ekle-dark.png">
+  <img src="docs/screenshots/risk-ekle-light.png" alt="Yeni risk formu">
+</picture>
+
+**Yeni risk**<br>
+<sub>Ne olabilir, ne kadar olası ve zararlı, hangi varlıkları etkiler. Puan ve seviye seçim yapılırken hesaplanır.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/olay-bildir-dark.png">
+  <img src="docs/screenshots/olay-bildir-light.png" alt="Olay bildirme formu">
+</picture>
+
+**Olay bildir**<br>
+<sub>Her çalışan bildirebilir. Kişisel veri ihlali işaretlenince KVKK 72 saat uyarısı ve etkilenen kayıt sayısı sorulur.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tedarikci-ekle-dark.png">
+  <img src="docs/screenshots/tedarikci-ekle-light.png" alt="Yeni tedarikçi formu">
+</picture>
+
+**Yeni tedarikçi**<br>
+<sub>Önem, veri erişimi, yurt dışı aktarım ve sözleşmedeki güvenlik maddeleri ayrı adımlarda.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/varlik-ekle-dark.png">
+  <img src="docs/screenshots/varlik-ekle-light.png" alt="Yeni varlık formu">
+</picture>
+
+**Yeni varlık**<br>
+<sub>Sınıflandırma ve gizlilik / bütünlük / erişilebilirlik düzeyi sade açıklamalarla; kişisel veri varsa özel nitelikli olup olmadığı sorulur.</sub>
+
+</td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
+
 <sub>Görüntüler demo verisiyle (hayali "Örnek Lojistik A.Ş.") alınmıştır: <code>sudo ./deploy/install.sh --demo</code>.</sub>
 
 ---
@@ -364,7 +433,7 @@ Bu parola bir daha gösterilmeyecek.
 3. **Giriş yapın** ve hemen **Hesabım → Güvenlik** sayfasından:
    - geçici parolayı değiştirin,
    - iki aşamalı doğrulamayı (TOTP) açın.
-4. **Ayarlar** sayfasından kuruluş adını, risk iştahını (1–25) ve eğitim uyum hedefini (%) girin.
+4. Panelde çıkan **Kuruluma başlayın** kartından kurulum sihirbazını açın: kurum adı, risk iştahı, kanıt uyarı süresi, eğitim hedefi ve iki adımlı doğrulama zorunluluğu. Sihirbaz bitince Ek A kontrollerine yönlendirilirsiniz. Bu değerler sonradan **Ayarlar** sayfasından değiştirilebilir.
 5. **Kullanıcılar** sayfasından ekibinizi ekleyin. Roller:
 
 | Rol | Yapabilecekleri |
@@ -1024,7 +1093,7 @@ Bir SoA silinmez ya da üzerine yazılmaz; her değişiklik yeni bir sürümdür
 
 ## Geliştirme ve test
 
-136 entegrasyon testi gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi, denetim izini değiştirmeyi, doğrulanmış aksiyonu düzenlemeyi, uygunsuzluğu aksiyonsuz kapatmayı, test kaydını silmeyi, risk sahibi olmayan birinin kalan riski kabul etmesini, değerlendirmesiz tedarikçiyi etkinleştirmeyi, olayı kök nedensiz kapatmayı ve eğitim kaydını değiştirmeyi dener ve her birinin reddedildiğini kontrol eder. LDAP girişi sahte dizinle, denetçi paketi ZIP içeriği ve özetleriyle sınanır. TOTP, RFC 6238'in resmî test vektörleriyle doğrulanır.
+157 entegrasyon testi gerçek bir MariaDB'ye karşı, **uygulama hesabıyla** çalışır. Böylece kuralların yalnızca PHP kodunda değil, veritabanında da geçerli olduğu doğrulanır: testler doğrudan SQL ile onaylı kaydı değiştirmeyi, tetikleyiciyi silmeyi, denetim izini değiştirmeyi, doğrulanmış aksiyonu düzenlemeyi, uygunsuzluğu aksiyonsuz kapatmayı, test kaydını silmeyi, risk sahibi olmayan birinin kalan riski kabul etmesini, değerlendirmesiz tedarikçiyi etkinleştirmeyi, olayı kök nedensiz kapatmayı ve eğitim kaydını değiştirmeyi dener ve her birinin reddedildiğini kontrol eder. LDAP girişi sahte dizinle, denetçi paketi ZIP içeriği ve özetleriyle sınanır. TOTP, RFC 6238'in resmî test vektörleriyle doğrulanır. Ana sayfalar ve adım adım formlar duman testinden geçer; rol kısıtları (izleyici kurulum sihirbazını açamaz, olay bildirirken ekip adımını görmez) ayrıca sınanır.
 
 ```bash
 BEYAN_CONFIG=tests/config.test.php php tests/run.php

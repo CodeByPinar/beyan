@@ -8,7 +8,7 @@ $view = $f['view'] === 'residual' ? 'residual' : 'inherent';
 <div class="page-head">
   <div>
     <h1>Risk kaydı</h1>
-    <p class="muted">Bilgi güvenliği risk değerlendirmesi ve işlemesi (ISO 27001 6.1.2, 6.1.3, 8.2, 8.3). Risk iştahı: <b><?= (int) $appetite ?></b> puan.</p>
+    <p class="muted">Kuruma zarar verebilecek olaylar, ne kadar olası ve zararlı oldukları ve bunlara karşı ne yapıldığı (ISO 27001 6.1.2, 6.1.3). Risk iştahı: <b><?= (int) $appetite ?></b> puan.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/risks.csv">CSV indir</a>

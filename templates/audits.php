@@ -5,7 +5,7 @@ use Beyan\Auth;
 <div class="page-head">
   <div>
     <h1>İç denetimler</h1>
-    <p class="muted">Denetim programı ve bulgular (ISO 27001 9.2). Uygunsuzluklar ancak doğrulanmış bir aksiyonla kapanır.</p>
+    <p class="muted">Kurumun kendi yaptığı denetimler ve bulguları (ISO 27001 9.2). Bir uygunsuzluk, düzeltildiği doğrulanmadan kapanmaz.</p>
   </div>
 </div>
 

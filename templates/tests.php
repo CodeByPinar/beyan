@@ -7,7 +7,7 @@ $bad = array_filter($schedule, static fn ($s) => in_array($s['last_result'], ['i
 <div class="page-head">
   <div>
     <h1>Kontrol etkinlik testleri</h1>
-    <p class="muted">“Uygulandı” bir beyandır; test kaydı ise kontrolün çalıştığının kanıtıdır (9.1). Test kayıtları değiştirilemez.</p>
+    <p class="muted">Bir kontrolün "uygulanıyor" denmesi yetmez; test, gerçekten çalıştığını gösterir (9.1). Test kayıtları sonradan değiştirilemez.</p>
   </div>
 </div>
 

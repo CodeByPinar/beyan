@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>SoA sürümleri</h1>
-    <p class="muted">Onaylanmış bir sürüm değiştirilemez; değişiklik yeni taslakla yapılır.</p>
+    <p class="muted">Uygulanabilirlik Bildirgesi (SoA): her Ek A kontrolünün kurumda uygulanıp uygulanmadığını ve nedenini gösteren belge. Onaylanmış sürüm değiştirilemez; değişiklik yeni taslakla yapılır.</p>
   </div>
   <div class="actions">
     <?php if ($open && $open['status'] === 'draft' && Auth::can('edit')): ?><a class="btn" href="/soa/import">CSV içe aktar</a><?php endif; ?>
@@ -47,7 +47,7 @@
     <p>Onaya sunan: <b><?= e(\Beyan\Db::value('SELECT name FROM users WHERE id = ?', [$open['submitted_by']])) ?></b> · <?= e(fmt_date($open['submitted_at'], true)) ?></p>
     <?php if (Auth::can('approve')): ?>
       <?php if ((int) $open['submitted_by'] === (int) $me['id']): ?>
-        <p class="muted">Görevler ayrılığı (Ek A 5.3): kendi sunduğunuz sürümü onaylayamazsınız. Başka bir onaylayıcı gerekli.</p>
+        <p class="muted">Kendi onaya sunduğunuz sürümü onaylayamazsınız; başka bir onaylayıcı gerekir (görevler ayrılığı, Ek A 5.3).</p>
       <?php else: ?>
         <div class="actions">
           <form method="post" action="/soa/<?= (int) $open['version_no'] ?>/approve"><?= csrf_field() ?>

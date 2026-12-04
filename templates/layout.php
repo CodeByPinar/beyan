@@ -11,9 +11,9 @@ $groups = [
         '/search' => ['Arama', 'view', null, 'search'],
     ],
     'Uygunluk' => [
-        '/controls'   => ['Ek A kontrolleri', 'view', null, 'shield'],
-        '/clauses'    => ['Maddeler 4–10', 'view', null, 'list'],
-        '/soa'        => ['SoA sürümleri', 'view', null, 'file'],
+        '/controls'   => ['Güvenlik kontrolleri (Ek A)', 'view', null, 'shield'],
+        '/clauses'    => ['Yönetim sistemi (4–10)', 'view', null, 'list'],
+        '/soa'        => ['Uygulanabilirlik (SoA)', 'view', null, 'file'],
         '/compliance' => ['Mevzuat eşleme', 'view', null, 'scale'],
     ],
     'Risk' => [
@@ -28,7 +28,7 @@ $groups = [
     'Güvence' => [
         '/tests'   => ['Kontrol testleri', 'view', null, 'flask'],
         '/audits'  => ['İç denetimler', 'view', 'findings', 'clipboard'],
-        '/reviews' => ['Yönetimin GG', 'view', null, 'board'],
+        '/reviews' => ['Yönetim gözden geçirme', 'view', null, 'board'],
     ],
     'İyileştirme' => [
         '/actions' => ['Aksiyonlar', 'view', 'overdue', 'target'],

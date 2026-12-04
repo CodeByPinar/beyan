@@ -1,5 +1,5 @@
 <div class="page-head"><div><h1>Denetim izi</h1>
-<p class="muted">Yalnızca eklenebilir. Kayıtların değiştirilmesi ve silinmesi veritabanı tetikleyicileriyle engellidir.</p></div></div>
+<p class="muted">Kim, ne zaman, ne yaptı. Kayıtlar sonradan değiştirilemez ve silinemez.</p></div></div>
 <section class="card">
   <table class="list audit">
     <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Nesne</th><th>Ayrıntı</th><th>IP</th></tr></thead>

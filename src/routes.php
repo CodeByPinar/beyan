@@ -587,10 +587,48 @@ return [
             }
             Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)',
                 ['org_name', $org, 'evidence_warn_days', $days, 'require_2fa', $twofa, 'risk_appetite', $appetite, 'training_target', $target]);
+            settings_reset();
             Audit::log('settings.update', 'settings', null, ['org_name' => $org, 'evidence_warn_days' => $days, 'require_2fa' => $twofa,
                 'risk_appetite' => $appetite, 'training_target' => $target]);
             flash('ok', 'Ayarlar kaydedildi.');
         }, '/settings');
+    }],
+
+    // İlk kurulum sihirbazı: kurum adı, risk iştahı, takip süreleri, iki adımlı doğrulama.
+    ['GET', '/setup', static function () {
+        Auth::require('admin');
+        return View::render('setup', ['title' => 'İlk kurulum']);
+    }],
+
+    ['POST', '/setup', static function () use ($guard) {
+        Auth::require('admin');
+        $guard(static function () {
+            $org = trim(mb_substr(post('org_name'), 0, 200));
+            if ($org === '' || $org === 'Kurum Adı') {
+                throw new \DomainException('Kurumunuzun adını yazın.');
+            }
+            $appetite = post('risk_appetite') === 'custom' ? post('risk_appetite_custom') : post('risk_appetite');
+            if (!ctype_digit($appetite) || (int) $appetite < 1 || (int) $appetite > 25) {
+                throw new \DomainException('Risk iştahı 1–25 arasında bir puan olmalı.');
+            }
+            $days = post('evidence_warn_days');
+            if (!ctype_digit($days) || (int) $days > 365) {
+                throw new \DomainException('Kanıt uyarı süresi 0–365 gün olmalı.');
+            }
+            $target = post('training_target');
+            if (!ctype_digit($target) || (int) $target > 100) {
+                throw new \DomainException('Eğitim hedefi 0–100 arasında olmalı.');
+            }
+            $vals = ['org_name' => $org, 'risk_appetite' => $appetite, 'evidence_warn_days' => $days, 'training_target' => $target,
+                     'require_2fa' => post('require_2fa') === '1' ? '1' : '0', 'setup_done' => '1'];
+            foreach ($vals as $k => $v) {
+                Db::exec('REPLACE INTO settings (k, v) VALUES (?, ?)', [$k, $v]);
+            }
+            settings_reset();
+            Audit::log('settings.setup', 'settings', null, $vals);
+            flash('ok', 'Kurulum tamamlandı. Şimdi Ek A kontrollerinden başlayın: her biri kurumunuzda uygulanıyor mu, seçin.');
+            redirect('/controls');
+        }, '/setup');
     }],
 
     ['POST', '/riskops/sync', static function () {

@@ -5,7 +5,7 @@ use Beyan\Documents;
 <div class="page-head">
   <div>
     <h1>Doküman kaydı</h1>
-    <p class="muted">Belgelenmiş bilgi (7.5): politikalar, prosedürler ve planlar; sürüm, onay ve gözden geçirme takibiyle.</p>
+    <p class="muted">Politikalar, prosedürler ve planlar (7.5). Her belgenin sürümü, onayı ve bir sonraki gözden geçirme tarihi izlenir.</p>
   </div>
   <?php if (Auth::can('edit')): ?><a class="btn btn-primary" href="/documents/new">Yeni doküman</a><?php endif; ?>
 </div>

@@ -15,6 +15,14 @@
   <?php endif; ?>
 </div>
 
+<?php if (Auth::can('admin') && setting('setup_done', '1') !== '1'): ?>
+<section class="card setup-banner">
+  <div><h2>Kuruluma başlayın</h2>
+    <p class="muted">Kurum adını, risk iştahını ve takip sürelerini birkaç kısa adımda girin. Sonra Ek A kontrollerine geçersiniz.</p></div>
+  <a class="btn btn-primary" href="/setup">Başla →</a>
+</section>
+<?php endif; ?>
+
 <div class="grid-2 wide-left">
   <?= \Beyan\View::partial('_readiness', ['readiness' => $readiness]) ?>
   <section class="card">

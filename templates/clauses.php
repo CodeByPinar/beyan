@@ -8,7 +8,7 @@ $part = count(array_filter($rows, static fn ($r) => $r['status'] === 'partial'))
 <div class="page-head">
   <div>
     <h1>BGYS maddeleri (4–10)</h1>
-    <p class="muted">Yönetim sisteminin zorunlu şartları. Ek A kontrolleri seçilir; bu maddelerin tamamı zorunludur.</p>
+    <p class="muted">Standardın 4–10. maddeleri: kapsam, politika, roller, risk süreci, iç denetim, yönetim gözden geçirmesi gibi. Ek A kontrollerinden farklı olarak bunların hepsi zorunludur.</p>
   </div>
   <div class="version-pill"><b><?= $done ?></b> karşılandı · <b><?= $part ?></b> kısmen · <b><?= count($rows) - $done - $part ?></b> başlanmadı</div>
 </div>

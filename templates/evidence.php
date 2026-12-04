@@ -1,6 +1,6 @@
 <?php use Beyan\Auth; $today = date('Y-m-d'); ?>
 <div class="page-head"><div><h1>Kanıt kütüphanesi</h1>
-<p class="muted">Dosyalar web kökünün dışında saklanır; her indirme denetim izine yazılır.</p></div></div>
+<p class="muted">Kontrollerin uygulandığını gösteren dosyalar: ekran görüntüsü, rapor, tutanak. Dosyalar güvenli bir klasörde saklanır; kimin indirdiği kaydedilir.</p></div></div>
 
 <?php if (Auth::can('edit')): ?>
 <details class="card upload"<?= $items ? '' : ' open' ?>>

@@ -6,7 +6,7 @@ $tabs = ['open' => 'Açık', 'new' => 'Yeni', 'triage' => 'Ön değerlendirme', 
 <div class="page-head">
   <div>
     <h1>Olay kaydı</h1>
-    <p class="muted">Bilgi güvenliği olayları (Ek A 5.24–5.28, 6.8). Kişisel veri ihlallerinde 72 saatlik KVKK Kurul bildirimi izlenir.</p>
+    <p class="muted">Bildirilen güvenlik olayları: şüpheli e-posta, kayıp cihaz, yetkisiz erişim, kesinti (Ek A 5.24–5.28, 6.8). Kişisel veri ihlallerinde Kurul'a 72 saat içinde bildirim süresi izlenir.</p>
   </div>
   <div class="actions">
     <a class="btn" href="/incidents.csv">CSV indir</a>

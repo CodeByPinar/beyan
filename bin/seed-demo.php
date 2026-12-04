@@ -40,7 +40,7 @@ foreach ([
         'email' => $email, 'name' => $name, 'role' => $role,
     ];
 }
-Db::exec("REPLACE INTO settings (k, v) VALUES ('org_name', 'Örnek Lojistik A.Ş.')");
+Db::exec("REPLACE INTO settings (k, v) VALUES ('org_name', 'Örnek Lojistik A.Ş.'), ('setup_done', '1')");
 
 $asUser = static function (string $key) use ($users): int {
     Auth::actAs($users[$key]);

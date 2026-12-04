@@ -1,4 +1,5 @@
 /* Beyan — tek stil dosyası, harici kaynak yok (CSP: style-src 'self'). */
+[hidden] { display: none !important; }
 
 /* ---------- Tasarım belirteçleri ---------- */
 :root {
@@ -634,3 +635,46 @@ a.heat-cell:hover { text-decoration: none; transform: scale(1.05); box-shadow: v
 .fw-states { display: flex; flex-wrap: wrap; gap: .3rem; font-size: .78rem; }
 dd.codes a { display: block; }
 dd.codes a + a { margin-top: .15rem; }
+
+/* ---------------------------------------------------------------- Adım adım form */
+.stepper-nav { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; padding: 0; counter-reset: s; }
+.stepper-nav li { flex: 1 1 140px; position: relative; }
+.stepper-nav li > * { width: 100%; display: flex; align-items: center; gap: .55rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--muted); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+.stepper-nav .num { display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--line-2); color: var(--muted); font-weight: 700; font-size: .8rem; }
+.stepper-nav li.current > * { border-color: var(--brand); color: var(--ink); box-shadow: var(--ring); }
+.stepper-nav li.current .num { background: var(--brand); color: var(--brand-ink); }
+.stepper-nav li.done > * { color: var(--ink-2); }
+.stepper-nav li.done .num { background: var(--brand-soft); color: var(--brand); font-size: 0; }
+.stepper-nav li.done .num::before { content: "✓"; font-size: .85rem; }
+.step { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 1.1rem 1.2rem; margin: 0 0 1rem; display: grid; gap: .9rem; box-shadow: var(--shadow); }
+.step > legend { font-weight: 700; font-size: 1.02rem; padding: 0 .3rem; }
+.is-stepper .step > legend { float: left; width: 100%; padding: 0; margin-bottom: .2rem; }
+.step-help { margin: 0; color: var(--muted); font-size: .88rem; }
+.step-review dl { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: .35rem 1rem; margin: 0; }
+.step-review dt { color: var(--muted); font-size: .86rem; }
+.step-review dd { margin: 0; white-space: pre-wrap; }
+.step-review dt.review-step { grid-column: 1 / -1; color: var(--ink); font-weight: 700; margin-top: .5rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
+.step-review dt.review-step + dd { display: none; }
+.stepper-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.stepper-actions .stepper-count { margin-right: auto; }
+.stepper-actions [data-prev] + .stepper-count { margin-left: .2rem; }
+.choice-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; }
+.choice-cards label { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; align-items: start; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; background: var(--surface); }
+.choice-cards label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.choice-cards input { margin-top: .2rem; }
+.choice-cards b { font-weight: 600; }
+.choice-cards small { grid-column: 2; color: var(--muted); }
+.help-box { border-left: 3px solid var(--brand); background: var(--brand-soft); padding: .7rem .9rem; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: .88rem; color: var(--ink-2); }
+.help-box p { margin: 0 0 .3rem; }
+.help-box p:last-child { margin: 0; }
+.preview-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; }
+.preview-stats div { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .8rem; background: var(--surface); }
+.preview-stats b { display: block; font-size: 1.5rem; }
+.preview-stats span { color: var(--muted); font-size: .82rem; }
+.setup-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.stepper-nav span.s { cursor: default; }
+.start-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: .5rem; }
+.start-steps li { padding-left: .2rem; }
+details.help-box[open] > summary { margin-bottom: .4rem; }
+.step fieldset > .choice-cards, .step fieldset > .checks, .step fieldset > p { flex: 1 1 100%; }

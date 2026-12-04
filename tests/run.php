@@ -530,5 +530,56 @@ if (!Beyan\AuditPack::available()) {
     test('paket kaydı değiştirilemez', fn () => throws(fn () => Db::exec('UPDATE audit_packs SET sha256 = ?', ['x'])));
 }
 
+echo "\nSayfalar (duman testi)\n";
+// Yol dosyaları kendi değişkenlerini tanımlar; testin değişkenlerini ezmesinler.
+$routes = (static function (): array {
+    $r = require __DIR__ . '/../src/routes.php';
+    foreach (glob(__DIR__ . '/../src/routes/*.php') as $file) {
+        $r = array_merge($r, require $file);
+    }
+    return $r;
+})();
+$get = static function (string $path) use ($routes): string {
+    foreach ($routes as [$m, $pattern, $handler]) {
+        if ($m === 'GET' && preg_match('#^' . $pattern . '$#u', $path, $match)) {
+            return (string) $handler(...array_filter($match, 'is_string', ARRAY_FILTER_USE_KEY));
+        }
+    }
+    throw new \RuntimeException("Yol yok: $path");
+};
+Auth::actAs($admin);
+foreach (['/', '/risks', '/risks/new', '/incidents', '/incidents/new', '/suppliers', '/suppliers/new', '/inventory', '/inventory/new',
+          '/setup', '/settings', '/controls', '/clauses', '/soa', '/users', '/audit'] as $p) {
+    test("GET $p", function () use ($get, $p) {
+        $_GET = [];
+        $html = $get($p);
+        ok(str_contains($html, '</html>') && !str_contains($html, 'Warning:') && !str_contains($html, 'Deprecated:'), 'sayfa eksik ya da uyarı içeriyor');
+    });
+}
+test('adım adım formlar işaretlenmiş', function () use ($get) {
+    foreach (['/risks/new', '/incidents/new', '/suppliers/new', '/inventory/new', '/setup'] as $p) {
+        $html = $get($p);
+        ok(str_contains($html, 'data-stepper') && substr_count($html, 'class="step') >= 3 && str_contains($html, 'data-step-submit'), "$p adım adım değil");
+    }
+});
+test('yeni kurulumda yöneticiye panelde kurulum kartı görünür, kurulumdan sonra görünmez', function () use ($get) {
+    settings_reset();
+    $before = $get('/');
+    Db::exec("REPLACE INTO settings (k, v) VALUES ('setup_done', '1')");
+    settings_reset();
+    $after = $get('/');
+    ok(str_contains($before, 'href="/setup"') && !str_contains($after, 'href="/setup"'));
+});
+test('olay bildiriminde kişisel veri ihlali uyarısı ve ekip adımı', function () use ($get) {
+    $html = $get('/incidents/new');
+    ok(str_contains($html, 'data-show-when="personal_data_breach=1"') && str_contains($html, 'Ekip değerlendirmesi'));
+});
+Auth::actAs($mk('viewer@test.local', 'viewer'));
+test('izleyici olay bildirebilir ama ekip adımını görmez', function () use ($get) {
+    $html = $get('/incidents/new');
+    ok(str_contains($html, 'data-stepper') && !str_contains($html, 'Ekip değerlendirmesi'));
+});
+test('izleyici kurulum sihirbazını açamaz', fn () => throws(fn () => $get('/setup')));
+
 echo "\n" . ($failed ? "\033[31m$failed başarısız\033[0m, " : '') . "$passed başarılı\n";
 exit($failed ? 1 : 0);
